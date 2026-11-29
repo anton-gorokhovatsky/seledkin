@@ -1800,5 +1800,32 @@
     "bytes": 512,
     "width": 32,
     "height": 32
+  },
+  {
+    "file": "journal-710-480.webp",
+    "source": "journal-710.jpg",
+    "sourceSha256": "c1e1cc7893c4a1caee1e9db54563e2529a17f7c09bc31d034ff69103113ffe5d",
+    "sha256": "4ec869ef568ae5e41e8c476720d951df25613224f3c78b1aa9570098ba2d5bc5",
+    "bytes": 29790,
+    "width": 480,
+    "height": 357
+  },
+  {
+    "file": "journal-710-800.webp",
+    "source": "journal-710.jpg",
+    "sourceSha256": "c1e1cc7893c4a1caee1e9db54563e2529a17f7c09bc31d034ff69103113ffe5d",
+    "sha256": "35863099416c167f4461e2c000ab48a6487f914b6a87ee7cc28a79f840295769",
+    "bytes": 54682,
+    "width": 800,
+    "height": 595
+  },
+  {
+    "file": "journal-710-32.webp",
+    "source": "journal-710.jpg",
+    "sourceSha256": "c1e1cc7893c4a1caee1e9db54563e2529a17f7c09bc31d034ff69103113ffe5d",
+    "sha256": "a899222cfa464bbbe0c7f997f3123256c27214531b8f30fd3fd2c1898e55cfc8",
+    "bytes": 384,
+    "width": 32,
+    "height": 24
   }
 ]
