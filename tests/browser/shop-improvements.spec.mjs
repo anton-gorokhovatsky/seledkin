@@ -23,7 +23,11 @@ test("customer vocabulary finds existing products and preserves precise filters"
 
 test("the journal preview leads to its full story and a product-specific inquiry", { tag: ["@journal", "@hero-journal"] }, async ({ page }) => {
   await page.goto("");
-  await page.locator(".journal-preview__entry").first().click();
+  const preview = page.locator(".journal-preview__entry").first();
+  await page.evaluate(() => document.fonts.ready);
+  await preview.scrollIntoViewIfNeeded();
+  await preview.locator("img").evaluate(image => image.decode());
+  await preview.getByText("Читать запись", { exact: true }).click();
   await expect(page).toHaveURL(featuredRoute);
   const entry = page.locator(`#journal-entry-${featured.id}`);
   const inquiry = entry.getByRole("link", { name: /Спросить о наличии/ });

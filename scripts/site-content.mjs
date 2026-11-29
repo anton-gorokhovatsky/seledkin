@@ -26,20 +26,22 @@ export const entries = JSON.parse(read("content/journal.json")).map(entry => ({
 }));
 
 export const journalEntries = entries.filter(entry => !recipeForEntry(entry.id));
-function selectDistinctProducts(entries, productIds) {
+const heroJournalProductId = entry => entry.catalogProductIds?.[0];
+
+function selectDistinctProducts(entries, productId) {
   const used = new Set();
   const selected = [];
   for (const entry of entries) {
-    const ids = productIds(entry);
-    if (ids.some(id => used.has(id))) continue;
-    ids.forEach(id => used.add(id));
+    const id = productId(entry);
+    if (id && used.has(id)) continue;
+    if (id) used.add(id);
     selected.push(entry);
     if (selected.length === 5) break;
   }
   return selected;
 }
 
-// The two homepage views select from the same archive and give each product one place.
+// Each homepage card represents the photographed product. A journal article can link to several products.
 export function selectHomeEntries(list) {
   const newest = [...list].sort((a, b) => b.date.localeCompare(a.date));
   for (const entry of newest) {
@@ -51,8 +53,8 @@ export function selectHomeEntries(list) {
   const journal = newest.filter(entry => !recipeForEntry(entry.id) && entry.homeJournal !== false);
   const photos = newest.filter(entry => entry.mobileHero.eligible);
   return {
-    desktop: selectDistinctProducts(journal, entry => entry.catalogProductIds ?? []),
-    mobile: selectDistinctProducts(photos, entry => [resolveHomeProduct(entry).product.id]),
+    desktop: selectDistinctProducts(journal, heroJournalProductId),
+    mobile: selectDistinctProducts(photos, entry => resolveHomeProduct(entry).product.id),
   };
 }
 export const { desktop: homeJournalEntries, mobile: mobileHomeEntries } = selectHomeEntries(entries);
@@ -361,7 +363,7 @@ function pageTitle(value) {
 function renderHeroJournalProduct(entry, index) {
   if (!entry.heroOrderName) return "";
 
-  const productId = entry.catalogProductIds?.[0];
+  const productId = heroJournalProductId(entry);
   const orderName = entry.heroOrderName;
   const product = catalog.flatMap(category => category.items).find(item => item.id === productId);
   if (!product) {

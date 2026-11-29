@@ -22,7 +22,7 @@ test("every approved mobile candidate resolves to a current exact product and it
 });
 
 test("both committed homepages use fresh source records according to their explicit scenarios", () => {
-  const desktopIds = homeJournalEntries.flatMap(entry => entry.catalogProductIds ?? []);
+  const desktopIds = homeJournalEntries.map(entry => entry.catalogProductIds?.[0]).filter(Boolean);
   const mobileIds = mobileHomeEntries.map(entry => resolveHomeProduct(entry).product.id);
   assert.equal(homeJournalEntries.length, 5);
   assert.equal(mobileHomeEntries.length, 5);
@@ -62,6 +62,12 @@ test("both committed homepages use fresh source records according to their expli
   assert.ok(!story.includes("undefined"));
 });
 
+test("a photographed product leaves other products mentioned in its article eligible for desktop cards", () => {
+  const selection = entries.filter(entry => [709, 706, 704, 700].includes(entry.id));
+  const { desktop } = selectHomeEntries(selection);
+  assert.deepEqual(desktop.map(entry => entry.id), [709, 706, 700]);
+});
+
 test("committed shared regions are current and building twice is unnecessary", () => {
   // The check regenerates every shared region in memory and compares exact bytes.
   execFileSync(process.execPath, ["scripts/build-site.mjs", "--check"]);
@@ -90,7 +96,9 @@ test("one journal edit propagates to all views without shortening its prose", ()
   }
   const archive = renderJournal([changed], "article");
   for (const line of changed.body.split("\n").filter(line => !isSocialTagRow(line) && !line.includes('class="journal-source-signature"'))) assert.ok(archive.includes(line));
-  assert.ok(decodeURIComponent(archive).includes(changed.product));
+  const inquiryUrl = archive.match(/href="(https:\/\/t\.me\/[^"]+\?text=[^"]+)"/)?.[1];
+  assert.ok(inquiryUrl);
+  assert.ok(new URL(inquiryUrl).searchParams.get("text")?.includes(changed.product));
 });
 
 test("shared navigation keeps page-specific routes and the same contact information", () => {
