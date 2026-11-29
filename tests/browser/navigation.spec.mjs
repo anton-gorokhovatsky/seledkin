@@ -11,6 +11,31 @@ const routes = [
   ["О нас", "about/", "main h1"],
 ];
 
+test("desktop shortcuts and mobile footer contacts have named link groups @link-groups", async ({ page }) => {
+  await page.route(/mc\.yandex|api\.mapbox/, route => route.abort());
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("?audit=link-groups");
+
+  const shortcuts = page.getByRole("group", { name: "Основные действия", exact: true });
+  await expect(shortcuts.getByRole("link", { name: "Каталог и цены", exact: true })).toHaveAttribute("href", "catalog/");
+  const journal = shortcuts.getByRole("link", { name: "Судовой журнал", exact: true });
+  await journal.focus();
+  await expect(journal).toBeFocused();
+  await journal.press("Enter");
+  await expect(page).toHaveURL(/\/journal\/$/);
+
+  await page.setViewportSize({ width: 393, height: 852 });
+  const contacts = page.getByRole("group", { name: "Связаться с лавкой", exact: true });
+  await expect(contacts.getByRole("link")).toHaveCount(3);
+  for (const [name, destination] of [
+    ["Позвонить", /^tel:/],
+    ["Заказать в Телеграме", /^https:\/\/t\.me\//],
+    ["Заказать в WhatsApp", /^https:\/\/wa\.me\//],
+  ]) {
+    await expect(contacts.getByRole("link", { name, exact: true })).toHaveAttribute("href", destination);
+  }
+});
+
 test('404 numeric artwork fits its column with a wider fallback serif @navigation', async ({page}, testInfo) => {
   await page.route('**/qa-reflow-serif.ttf', async route => route.fulfill({
     contentType:'font/ttf',

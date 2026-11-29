@@ -29,17 +29,17 @@ jobs:
       publish_required: ${{ steps.scope.outputs.publish_required }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 2
 
       - name: Set up pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6.1.1
         with:
           version: 11.9.0
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7.1.0
         with:
           node-version: 22
 
@@ -95,7 +95,7 @@ jobs:
 
       - name: Reuse installed browsers
         if: steps.scope.outputs.browser_required == 'true' && steps.scope.outputs.scope != 'editorial' && steps.scope.outputs.scope != 'editorial-check'
-        uses: actions/cache@v4
+        uses: actions/cache@v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('pnpm-lock.yaml') }}
@@ -140,7 +140,7 @@ jobs:
 
       - name: Keep browser evidence
         if: always() && steps.scope.outputs.browser_required == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: browser-evidence
           path: test-results/
@@ -148,9 +148,10 @@ jobs:
 
       - name: Upload Pages artifact
         if: steps.scope.outputs.publish_required == 'true'
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5.0.0
         with:
           path: _site
+          include-hidden-files: true
 
   deploy:
     if: needs.build.outputs.publish_required == 'true'
@@ -162,4 +163,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5.0.1

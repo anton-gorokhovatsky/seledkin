@@ -95,6 +95,19 @@ export function typographyReleasePages(changes) {
     && before !== after && onlyTypography(before, after)).map(({ path }) => path);
 }
 
+function onlyNamedLinkGroups(path, before, after) {
+  if (JSON.stringify(before.match(activeContent)) !== JSON.stringify(after.match(activeContent))) return false;
+  const groups = [['source-footer__actions', 'Связаться с лавкой']];
+  if (path === 'index.html') groups.push(['source-hero__actions', 'Основные действия']);
+  let expected = before;
+  for (const [className, label] of groups) {
+    const opening = `<div class="${className}" aria-label="${label}">`;
+    if (before.indexOf(opening) !== before.lastIndexOf(opening)) return false;
+    expected = expected.replace(opening, `<div class="${className}" role="group" aria-label="${label}">`);
+  }
+  return expected !== before && expected === after;
+}
+
 function onlyMenuRoutes(before, after) {
   const regions = [
     [/(<nav aria-label="Меню сайта">)([\s\S]*?)(<\/nav>)/g,
@@ -368,6 +381,7 @@ export function scopedBrowserTags(changes) {
       const oldHtml = resourceVersions(before), newHtml = resourceVersions(after);
       if (oldHtml === newHtml) continue;
       if (onlyTypography(oldHtml, newHtml)) { tags.add("@typography"); continue; }
+      if (onlyNamedLinkGroups(path, oldHtml, newHtml)) { tags.add("@link-groups"); continue; }
       if (onlyMenuRoutes(oldHtml, newHtml)) { tags.add("@navigation"); continue; }
       if (onlyProductTargets(oldHtml, newHtml)) { tags.add("@catalog"); continue; }
       if (onlyFooterLayout(oldHtml, newHtml)) { tags.add("@footer"); tags.add("@signature"); continue; }
@@ -383,6 +397,9 @@ export function scopedBrowserTags(changes) {
         || oldHtml.replace(region, "COMPONENT") !== newHtml.replace(region, "COMPONENT")) return null;
       tags.add(path === "catalog/index.html" ? "@catalog" : path === "recipes/index.html" ? "@recipes" : "@journal");
     } else return null;
+  }
+  if (tags.size && changes.some(({ path }) => path === "tests/browser/typographic-copy.spec.mjs")) {
+    tags.add("@typographic-copy");
   }
   return [...tags].sort();
 }

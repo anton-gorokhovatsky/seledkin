@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 const pages = JSON.parse(process.env.TYPOGRAPHY_PAGES || "[]");
+const recipeHeading = id => `:is(#recipe-editorial-${id}, #recipe-title-${id}):visible`;
 
 function wordBreaks(element, word) {
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -19,28 +20,32 @@ function wordBreaks(element, word) {
   throw new Error(`Visible word not found: ${word}`);
 }
 
-test("reviewed preview words avoid the awkward short endings at their real measures @typography", async ({ browser, baseURL }, testInfo) => {
+test("reviewed preview words avoid the awkward short endings at their real measures @typography @typographic-copy", async ({ browser, baseURL }, testInfo) => {
   for (const theme of ["light", "dark"]) {
     const context = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
     await context.addInitScript(value => localStorage.setItem("seledkin-theme", value), theme);
     await context.route(/mc\.yandex|api\.mapbox/, route => route.abort());
     const page = await context.newPage();
-    await page.goto(`${baseURL}?audit=reviewed-heading-breaks`);
-    await page.evaluate(() => document.fonts.ready);
-    const examples = [["#journal-preview-702", "горячего", 6], [".watch-catch__name", "счастливой", 4]];
-    for (const width of [1440, 390, 320]) {
-      await page.setViewportSize({ width, height: 900 });
-      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      for (const [selector, word, unwantedBreak] of examples) {
-        const label = page.locator(selector).filter({ hasText: new RegExp(word.split("").join("\\u00ad?")) }).first();
+    // Reviewed examples have permanent directory entries. The home picks rotate.
+    const examples = [
+      ["journal/", "#entry-title-702", "горячего", 6],
+      ["recipes/", recipeHeading(627), "счастливой", 4],
+    ];
+    for (const [route, selector, word, unwantedBreak] of examples) {
+      await page.goto(`${baseURL}${route}?audit=reviewed-heading-breaks`);
+      await page.evaluate(() => document.fonts.ready);
+      const label = page.locator(selector);
+      for (const width of [1440, 390, 320]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         await label.scrollIntoViewIfNeeded();
         const breaks = await label.evaluate(wordBreaks, word);
         expect(breaks, `${theme} ${width}px ${word}`).not.toContain(unwantedBreak);
         if (theme === "light" && ((word === "горячего" && width === 390) || (word === "счастливой" && width === 1440))) {
           await page.screenshot({ path: testInfo.outputPath(`reviewed-${width}-${word}.png`) });
         }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
       }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     }
     for (const [route, word] of [["journal/702/", "горячего"], ["recipes/627/", "счастливой"]]) {
       await page.goto(`${baseURL}${route}?audit=reviewed-heading-stress`);
@@ -60,22 +65,40 @@ test("reviewed preview words avoid the awkward short endings at their real measu
   }
 });
 
-test("mobile editorial previews wrap complete words rather than optional syllables @typography", async ({ page }) => {
+test("mobile editorial previews keep the reviewed words whole @typography @typographic-copy", async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   await page.route(/mc\.yandex|api\.mapbox/, route => route.abort());
+  await page.goto("?audit=whole-preview-words");
+  await page.evaluate(() => document.fonts.ready);
+  for (const [selector, reviewedWords] of [
+    [".journal-preview__entry h3", /^(?:копчения|осетра)$/iu],
+    [".watch-catch__name", /^(?:сковороде|простая|предельно|счастливой)$/iu],
+  ]) {
+    const previews = page.locator(selector);
+    await expect(previews.first()).toBeVisible();
+    for (const preview of await previews.all()) {
+      await expect(preview).toBeVisible();
+      const text = (await preview.textContent()).replaceAll("\u00ad", "");
+      const words = text.match(/\p{L}+/gu) ?? [];
+      for (const word of words.filter(word => reviewedWords.test(word))) {
+        expect(await preview.evaluate(wordBreaks, word), `home ${text}, ${word}`).toEqual([]);
+      }
+    }
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+
   for (const [route, examples] of [
-    ["", [['.watch-catch__item a[href="recipes/692/"] .watch-catch__name', "сковороде"], ["#journal-preview-702", "копчения"], ["#journal-preview-702", "осетра"],
-      ['.watch-catch__item a[href="recipes/664/"] .watch-catch__name', "простая"],
-      ['.watch-catch__item a[href="recipes/664/"] .watch-catch__name', "Предельно"],
-      ['.watch-catch__item a[href="recipes/627/"] .watch-catch__name', "счастливой"]]],
-    ["journal/", [["#entry-title-703", "копчения"], ["#entry-title-702", "осетра"],
+    ["journal/", [["#entry-title-703", "копчения"], ["#entry-title-702", "копчения"], ["#entry-title-702", "осетра"],
       ["#entry-title-698", "малосольного"], ["#entry-title-698", "каспийского"],
       ["#entry-title-697", "балтийского"], ["#entry-title-688", "куриной"]]],
+    ["recipes/", [[recipeHeading(692), "сковороде"], [recipeHeading(664), "простая"],
+      [recipeHeading(664), "Предельно"], [recipeHeading(627), "счастливой"]]],
   ]) {
     await page.goto(`${route}?audit=whole-preview-words`);
     await page.evaluate(() => document.fonts.ready);
     for (const [selector, word] of examples) {
       const label = page.locator(selector);
+      await expect(label).toBeVisible();
       expect(await label.evaluate(wordBreaks, word), `${route} ${word}`).toEqual([]);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);

@@ -32,6 +32,23 @@ test("the typographic gate cannot hide changes to words, attributes, code or CSS
     { path: "assets/recipes-editorial.css" }]), "full");
 });
 
+test("naming the existing link groups and fixing the typography test use only their scoped browser checks", () => {
+  const hero = '<div class="source-hero__actions" aria-label="Основные действия"><a href="catalog/">Каталог</a></div>';
+  const footer = '<footer class="source-footer"><div class="source-footer__actions" aria-label="Связаться с лавкой"><a href="tel:+79990000000">Позвонить</a></div></footer>';
+  const nameGroup = html => html.replace(' aria-label=', ' role="group" aria-label=');
+  const home = { path: "index.html", before: hero + footer, after: nameGroup(hero) + nameGroup(footer) };
+  const journal = { path: "journal/702/index.html", before: footer, after: nameGroup(footer) };
+  const workflow = { path: ".github/workflows/pages.yml" };
+  const typography = { path: "tests/browser/typographic-copy.spec.mjs" };
+  assert.deepEqual(selectReleaseChecks([home, journal, workflow, typography]),
+    { scope: "scoped", grep: "@link-groups|@typographic-copy" });
+  assert.deepEqual(selectReleaseChecks([home, journal]), { scope: "scoped", grep: "@link-groups" });
+  for (const after of [home.after.replace('role="group"', 'role="navigation"'),
+    home.after.replace('href="catalog/"', 'href="journal/"'), home.after + "<p>Новый текст</p>"]) {
+    assert.equal(classifyRelease([{ ...home, after }, journal, workflow, typography]), "full");
+  }
+});
+
 const aboutStoryFixture = () => {
   const head = '<html><head><link href="../assets/styles.css?v=same"></head><body><main>';
   const story = '<section class="founder-source" aria-labelledby="founder-title"><div class="founder-source__inner source-shell"><h2 id="founder-title">Олег</h2><p>История лавки.</p></div>';
