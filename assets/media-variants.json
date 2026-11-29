@@ -1827,5 +1827,32 @@
     "bytes": 384,
     "width": 32,
     "height": 24
+  },
+  {
+    "file": "journal-709-480.webp",
+    "source": "journal-709.jpg",
+    "sourceSha256": "49a4c9a78c9c4d337424b4285f9ac27d8eff688f33827b142e17ab7ac5e6d665",
+    "sha256": "84069a03e15edfd0d7d261c1b3b5875cd789835f407d65bf3793670004258096",
+    "bytes": 34338,
+    "width": 480,
+    "height": 609
+  },
+  {
+    "file": "journal-709-631.webp",
+    "source": "journal-709.jpg",
+    "sourceSha256": "49a4c9a78c9c4d337424b4285f9ac27d8eff688f33827b142e17ab7ac5e6d665",
+    "sha256": "8591c8819cada0ffaca5a8ba369c92e5b8e5dd04968e624e277bdd8ef12ecc0d",
+    "bytes": 47824,
+    "width": 631,
+    "height": 800
+  },
+  {
+    "file": "journal-709-32.webp",
+    "source": "journal-709.jpg",
+    "sourceSha256": "49a4c9a78c9c4d337424b4285f9ac27d8eff688f33827b142e17ab7ac5e6d665",
+    "sha256": "cd8bb771195c6f02626ce29955febfaf6cb11c3e3905b17ed54d82b36ca2b9cc",
+    "bytes": 342,
+    "width": 32,
+    "height": 41
   }
 ]
