@@ -1854,5 +1854,59 @@
     "bytes": 342,
     "width": 32,
     "height": 41
+  },
+  {
+    "file": "journal-712-480.webp",
+    "source": "journal-712.jpg",
+    "sourceSha256": "bad55fe3473f5cfa67e046f395ac982241b48c8b848e5b225c751b6a1bcee6c8",
+    "sha256": "04f5cd7941f388d937e93f23554d38ec14fd37430764635ba4745f176eb45d34",
+    "bytes": 16860,
+    "width": 480,
+    "height": 639
+  },
+  {
+    "file": "journal-712-601.webp",
+    "source": "journal-712.jpg",
+    "sourceSha256": "bad55fe3473f5cfa67e046f395ac982241b48c8b848e5b225c751b6a1bcee6c8",
+    "sha256": "74c3634d406de9f10ea42ffd32258660f4456a55810cee48afbbcf1a763afa8d",
+    "bytes": 27468,
+    "width": 601,
+    "height": 800
+  },
+  {
+    "file": "journal-712-32.webp",
+    "source": "journal-712.jpg",
+    "sourceSha256": "bad55fe3473f5cfa67e046f395ac982241b48c8b848e5b225c751b6a1bcee6c8",
+    "sha256": "f4ca735272748970eeede9c559ae2f426537d02e748d6fd6b49741cf11185d87",
+    "bytes": 296,
+    "width": 32,
+    "height": 43
+  },
+  {
+    "file": "journal-711-480.webp",
+    "source": "journal-711.jpg",
+    "sourceSha256": "82bf58544f54100bb55456377422b934cb5c12b648fc9989a39c30148d753f15",
+    "sha256": "2f3c12fc687f426fed2da3af8d3731c5474022dba0af27f5701f32e2646c746a",
+    "bytes": 13838,
+    "width": 480,
+    "height": 347
+  },
+  {
+    "file": "journal-711-800.webp",
+    "source": "journal-711.jpg",
+    "sourceSha256": "82bf58544f54100bb55456377422b934cb5c12b648fc9989a39c30148d753f15",
+    "sha256": "09cc20a5dd0d525c447762eeb92cc03874f6c109de100a73318a93373419aead",
+    "bytes": 35576,
+    "width": 800,
+    "height": 579
+  },
+  {
+    "file": "journal-711-32.webp",
+    "source": "journal-711.jpg",
+    "sourceSha256": "82bf58544f54100bb55456377422b934cb5c12b648fc9989a39c30148d753f15",
+    "sha256": "d6a658f39b4142924b97bfbeb3845f7f72f4409c7c4de5a79b931b78e9cce097",
+    "bytes": 250,
+    "width": 32,
+    "height": 23
   }
 ]

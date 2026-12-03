@@ -10,6 +10,10 @@ const update = JSON.parse(read("content/prices/oleg-2026-10-21.json"));
 const source = read(update.source).split("\n");
 const all = new Map(inventory.flatMap(category => category.items.map(product => [product.id, product])));
 const listed = new Map(catalog.flatMap(category => category.items.map(product => [product.id, product])));
+const newerPrices = new Map([
+  ["prepared-fish-009", { post: 705, previous: null, current: "990 ₽/кг" }],
+  ["steaks-005", { post: 712, previous: "2990 ₽/кг", current: "3315 ₽/кг" }],
+]);
 const rubles = value => Number(value.match(/^\s*([\d\s\u00a0\u202f]+)\s*[₽р]/u)?.[1].replace(/\s/gu, ""));
 const portion = value => {
   if (/\/\s*кг$/u.test(value)) return [1, "кг"];
@@ -29,21 +33,21 @@ test("every price row in Oleg's supplied list is accounted for once, including e
     assert.equal(source[row.priceLine - 1].trim(), row.rawPrice);
     const product = all.get(row.product);
     assert.ok(product, `Unaccounted source product: ${row.name}`);
-    if (product.id === "prepared-fish-009") {
-      // The source list remains historical; post 705 supplies the later price.
-      assert.equal(row.price, null);
-      assert.equal(product.price, "990 ₽/кг");
-      assert.equal(product.source, "https://t.me/kapitanseledkin/705");
-      assert.match(read("content/journal/705.html"), /990[\s\u00a0]+₽/);
+    const newerPrice = newerPrices.get(product.id);
+    if (newerPrice) {
+      assert.equal(row.price, newerPrice.previous);
+      assert.equal(product.price, newerPrice.current);
+      assert.equal(product.source, `https://t.me/kapitanseledkin/${newerPrice.post}`);
+      assert.match(read(`content/journal/${newerPrice.post}.html`), new RegExp(`\\b${rubles(product.price)}\\s+₽`));
       assert.ok(listed.has(product.id));
-      continue;
+    } else {
+      assert.equal(product.price, row.price, `${row.name}: ${row.rawPrice}`);
     }
-    assert.equal(product.price, row.price, `${row.name}: ${row.rawPrice}`);
-    if (row.price === null) {
+    if (product.price === null) {
       assert.equal(product.unlistedReason, "no-price");
       assert.equal(listed.has(product.id), false);
     } else {
-      assert.equal(rubles(product.price), rubles(row.rawPrice), row.name);
+      if (!newerPrice) assert.equal(rubles(product.price), rubles(row.rawPrice), row.name);
       const sourcePortion = portion(row.rawPrice);
       if (sourcePortion) assert.deepEqual(portion(product.price), sourcePortion, row.name);
       for (const link of Object.values(orderLinks(product))) {

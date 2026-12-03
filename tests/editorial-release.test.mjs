@@ -90,6 +90,25 @@ test("catalog eligibility permits literal product data, never code changes or re
   assert.equal(catalogDataChanges(groups, groups.replace(first, "").replace(second, first + second)), null);
 });
 
+test("a post can propagate its changed price to existing recipe links without a broader gate", () => {
+  const before = 'export const inventory = [\n  item("fish", "kg", "Рыба", "100 ₽/кг", null),\n];\n';
+  const after = before.replace("100 ₽", "200 ₽");
+  const catalog = { path: "assets/catalog-data.js", before, after };
+  const recipe = '<a class="recipe-record-product" data-recipe-id="375" href="../catalog/?product=fish#product-fish"><span class="recipe-record-product__price">100 ₽<wbr>/кг</span></a>';
+  const recipeChange = { path: "recipes/index.html", before: recipe, after: recipe.replace("100", "200") };
+  const post = publication();
+  assert.equal(classifyRelease([...post, catalog, recipeChange]), "editorial");
+  assert.notEqual(classifyRelease([...post, recipeChange]), "editorial");
+  for (const changedPage of [
+    { ...recipeChange, after: recipe.replace("100", "300") },
+    { ...recipeChange, after: recipeChange.after.replace("375", "380") },
+    { ...recipeChange, after: recipeChange.after + "<p>Other text</p>" },
+    { before: recipe.replaceAll("fish", "another-fish"), after: recipeChange.after.replaceAll("fish", "another-fish") },
+  ]) {
+    assert.notEqual(classifyRelease([...post, catalog, { path: recipeChange.path, ...changedPage }]), "editorial");
+  }
+});
+
 test("current news and recipe sources retain the author text and exact selling products", () => {
   assert.deepEqual(checkEditorialRelease(["703"]).products, ["smoked-vendace"]);
   assert.ok(checkEditorialRelease(["701"]).products.length);

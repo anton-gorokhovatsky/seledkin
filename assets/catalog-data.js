@@ -135,7 +135,7 @@ export const inventory = [
       item("steaks-002", "kg", "Стейк белуги", "4300 ₽/кг", "Пилим сами, глазировка 0%", {"priceSource":{"file":"content/prices/oleg-2026-10-21.txt","line":188}}),
       item("steaks-003", "kg", "Стейк чилийского сибаса — клыкача", "8000 ₽/кг", null),
       item("steaks-004", "kg", "Стейк нельмы", "4600 ₽/кг", "Пилим сами, глазировка 0%", {"priceSource":{"file":"content/prices/oleg-2026-10-21.txt","line":191}}),
-      item("steaks-005", "kg", "Стейк палтуса", "2990 ₽/кг", "Пилим сами, глазировка 0%", {"priceSource":{"file":"content/prices/oleg-2026-10-21.txt","line":194}}),
+      item("steaks-005", "kg", "Стейк палтуса", "3315 ₽/кг", "Пилим сами, глазировка 0%", {"source":"https://t.me/kapitanseledkin/712"}),
       item("carp-steak", "kg", "Стейк сазана", null, "Пилим сами, глазировка 0%", {"introduced":"2026-10-21","priceSource":{"file":"content/prices/oleg-2026-10-21.txt","line":185},"unlistedReason":"no-price"}),
     ],
   },

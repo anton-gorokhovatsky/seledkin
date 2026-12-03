@@ -1,5 +1,55 @@
 [
   {
+    "id": 712,
+    "title": "Стейки из крупного палтуса",
+    "alt": "Стейк палтуса на тёмно-синей поверхности",
+    "product": "Стейки крупного палтуса, некрупный целый палтус",
+    "heroOrderName": "стейк палтуса",
+    "mobileHero": {
+      "eligible": true,
+      "productId": "steaks-005",
+      "reason": "На авторском снимке стейк крупного палтуса без глазури. Цена 3315 ₽/кг подтверждена публикацией. Целый палтус упомянут в тексте и связан отдельно."
+    },
+    "date": "2026-12-03",
+    "image": "journal-712.jpg",
+    "archiveImageWidth": 200,
+    "catalogProductIds": [
+      "steaks-005",
+      "frozen-fish-009"
+    ]
+  },
+  {
+    "id": 711,
+    "title": "Новый завоз каспийского залома",
+    "alt": "Целый каспийский залом на белом блюде, рядом оранжевая ручка",
+    "product": "Каспийский залом слабого посола, вес одной рыбы около 1 кг",
+    "heroOrderName": "каспийский залом",
+    "mobileHero": {
+      "eligible": true,
+      "productId": "caspian-herring",
+      "reason": "На авторском снимке целый каспийский залом. Цена 1600 ₽/кг подтверждена публикацией и совпадает с каталогом."
+    },
+    "date": "2026-12-02",
+    "image": "journal-711.jpg",
+    "archiveImageWidth": 200,
+    "catalogProductIds": [
+      "caspian-herring",
+      "pink-salmon-roe-125",
+      "smoked-mackerel",
+      "prepared-fish-011",
+      "prepared-fish-004",
+      "prepared-fish-012",
+      "frozen-fish-019",
+      "frozen-fish-003",
+      "frozen-fish-005",
+      "frozen-fish-022",
+      "zander-aspic-300",
+      "eel-rillettes",
+      "chicken-liver-pate",
+      "prepared-fish-002"
+    ]
+  },
+  {
     "id": 710,
     "title": "Новое ведро малосольной селёдки",
     "alt": "Целые сельди с серебристой кожей в рассоле",

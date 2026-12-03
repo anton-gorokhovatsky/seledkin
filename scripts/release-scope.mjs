@@ -2,7 +2,8 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { editorialOnly, editorialReleaseIds } from "./editorial-release.mjs";
+import { catalogPrice } from "../assets/catalog-model.js";
+import { catalogDataChanges, editorialOnly, editorialReleaseIds } from "./editorial-release.mjs";
 
 // Generated public files are checked separately by pnpm lint. Changes to their
 // sources cannot use a shorter gate when the generated result changes structure.
@@ -404,13 +405,39 @@ export function scopedBrowserTags(changes) {
   return [...tags].sort();
 }
 
+function onlyRecipePricesFromCatalog({ before, after }, catalogChange) {
+  if (!before || !after || !catalogChange) return false;
+  const ids = catalogDataChanges(catalogChange.before, catalogChange.after);
+  if (!ids?.length || JSON.stringify(before.match(activeContent)) !== JSON.stringify(after.match(activeContent))) return false;
+
+  const literalPrices = source => new Map([...source.matchAll(/^\s*item\((.*)\),\r?\n/gm)].map(([, args]) => {
+    const [id, , , price] = JSON.parse(`[${args}]`);
+    return [id, price];
+  }));
+  const oldPrices = literalPrices(catalogChange.before);
+  const newPrices = literalPrices(catalogChange.after);
+  const renderPrice = value => catalogPrice(value).replace("/", "<wbr>/");
+  const productLink = /<a class="recipe-record-product(?: recipe-editorial-product__link)?" data-recipe-id="[\w-]+" href="\.\.\/catalog\/\?product=([a-z\d-]+)#product-\1">[\s\S]*?<\/a>/g;
+  const expected = before.replace(productLink, (link, id) => {
+    const previous = oldPrices.get(id), current = newPrices.get(id);
+    if (!ids.includes(id) || typeof previous !== "string" || typeof current !== "string" || previous === current) return link;
+    const label = '<span class="recipe-record-product__price">' + (link.includes("recipe-editorial-product__link") ? "<strong>" : "");
+    return link.replace(label + renderPrice(previous), () => label + renderPrice(current));
+  });
+  return expected !== before && expected === after;
+}
+
 export function classifyRelease(changes) {
   // Unknown comparison bases retain the full gate.
   if (!changes) return "full";
   const published = changes.filter(({ path }) => !tooling.test(path));
   if (!published.length) return "none";
   // CI maintenance still runs code checks. Browser scope follows the site artifact.
-  const editorialChanges = changes.filter(change => !isReleaseMaintenance(change));
+  // An existing recipe can display the price of a product featured in a new post.
+  // Preserve the short gate only when those rendered amounts explain the entire diff.
+  const catalogChange = changes.find(({ path }) => path === "assets/catalog-data.js");
+  const editorialChanges = changes.filter(change => !isReleaseMaintenance(change)
+    && (change.path !== "recipes/index.html" || !onlyRecipePricesFromCatalog(change, catalogChange)));
   if (editorialOnly(editorialChanges)) return "editorial";
   if (published.every(({ path, before, after }) => path.endsWith(".html") && onlyTypography(before, after))) return "typography";
   if (published.every(({ path, before, after }) => path.endsWith(".html") && onlyAnchorTargets(before, after))) return "links";
