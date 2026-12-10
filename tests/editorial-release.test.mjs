@@ -21,6 +21,18 @@ test("a post including its order block selects only its publication ID", () => {
   assert.deepEqual(selectReleaseChecks(publication(), "editorial"), { scope: "editorial", grep: "" });
 });
 
+test("the verified retired pictures can accompany an editorial correction within their exact boundaries", () => {
+  const removed = ["caviar-close", "gallery-large", "gallery-small-3", "gallery-small-4", "hero-ocean", "salmon-dish", "salmon-fillet"]
+    .map(name => ({ path: `assets/${name}.jpg`, status: "D" }));
+  const parts = removed.map(({ path }) => `  "${path}",\n`).join("");
+  const keep = '  "assets/salmon-cat.jpg",\n';
+  const checker = { path: "scripts/check-static.mjs", before: parts + keep, after: keep };
+  assert.equal(classifyRelease([...publication(), ...removed, checker]), "editorial");
+  assert.equal(classifyRelease([...publication(), ...removed, { ...checker, after: keep + "run();\n" }]), "full");
+  assert.equal(classifyRelease([...publication(), ...removed.slice(1), { ...removed[0], status: "M" }, checker]), "full");
+  assert.equal(classifyRelease([...publication(), ...removed, checker, { path: "assets/another-photo.jpg", status: "D" }]), "full");
+});
+
 test("release workflow cleanup and scope maintenance keep an editorial browser run", () => {
   const cleanup = { path: ".github/workflows/publish-post-705.yml", before: "name: Post 705", after: null };
   const scopeCode = { path: "scripts/release-scope.mjs" };

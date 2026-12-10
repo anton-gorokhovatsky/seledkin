@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { catalog } from "../../assets/catalog-data.js";
 import { catalogPrice, productHref } from "../../assets/catalog-model.js";
 import { editorialPath, recipeForEntry, resolveProduct } from "../../scripts/recipe-content.mjs";
-import { mobileHomeEntries, resolveHomeProduct } from "../../scripts/site-content.mjs";
+import { homeJournalEntries, mobileHomeEntries, resolveHomeProduct } from "../../scripts/site-content.mjs";
 
 const entries = JSON.parse(readFileSync(new URL("../../content/journal.json", import.meta.url), "utf8"));
 const ids = JSON.parse(process.env.EDITORIAL_IDS || JSON.stringify([entries[0].id])).map(String);
@@ -13,6 +13,15 @@ const publications = ids.map(id => {
   return entry;
 });
 const plain = text => text.replace(/\u00ad/g, "").replace(/\s+/gu, " ").trim();
+
+async function expectOrderDrafts(channels, product) {
+  await expect(channels).toHaveCount(2);
+  for (const channel of await channels.all()) {
+    const draft = new URL(await channel.getAttribute("href")).searchParams.get("text");
+    expect(plain(draft)).toContain(plain(product.name));
+    expect(plain(draft)).toContain(plain(catalogPrice(product.price)));
+  }
+}
 
 for (const entry of publications) {
   const route = editorialPath(entry.id);
@@ -67,13 +76,7 @@ for (const entry of publications) {
         await expect(page.locator(".afisha__price")).toHaveText(catalogPrice(product.price));
         expect(new URL(await page.locator(".afisha__frame").getAttribute("href"), page.url()).href).toBe(new URL(productHref(product, "", "afisha"), page.url()).href);
         await page.locator(".afisha__order summary").press("Enter");
-        const channels = page.locator(".afisha__order-channels a");
-        await expect(channels).toHaveCount(2);
-        for (const channel of await channels.all()) {
-          const draft = new URL(await channel.getAttribute("href")).searchParams.get("text");
-          expect(plain(draft)).toContain(plain(product.name));
-          expect(plain(draft)).toContain(plain(catalogPrice(product.price)));
-        }
+        await expectOrderDrafts(page.locator(".afisha__order-channels a"), product);
         const frame = page.locator(".afisha__frame");
         await frame.focus();
         await expect(frame).toBeFocused();
@@ -89,6 +92,20 @@ for (const entry of publications) {
 
       // Only this publication's preview and product path, never a shared tag set.
       await page.goto("?audit=editorial-preview");
+      const selected = recipeForEntry(entry.id)?.products.map(selection => resolveProduct(selection).product.id) ?? entry.catalogProductIds;
+      const product = catalog.flatMap(category => category.items).find(product => product.id === selected?.[0]);
+      const desktopIndex = homeJournalEntries.findIndex(item => item.id === entry.id);
+      if (desktopIndex >= 0 && product) {
+        const journal = page.locator("[data-hero-journal]");
+        for (let step = 0; step < desktopIndex; step += 1) await journal.locator("[data-hero-journal-next]").press("Enter");
+        const order = journal.locator(`[data-hero-journal-product="${entry.id}"]`);
+        const toggle = order.locator(".hero-journal-product__toggle");
+        await expect(toggle).toHaveText(`Заказать по ${catalogPrice(product.price)}`);
+        await toggle.press("Enter");
+        await expect(order.getByRole("group")).toBeVisible();
+        await expectOrderDrafts(order.locator("[data-hero-order-telegram], [data-hero-order-whatsapp]"), product);
+        await page.keyboard.press("Escape");
+      }
       let preview = page.getByRole("link").and(page.locator(`main a[href="${route}"]`)).first();
       if (!await preview.count()) {
         await page.goto(`${recipeForEntry(entry.id) ? "recipes" : "journal"}/?audit=editorial-preview`);
@@ -97,19 +114,11 @@ for (const entry of publications) {
       await preview.press("Enter");
       await expect(page).toHaveURL(new RegExp(`/${route}$`));
       if (entry.editorialOnly) return;
-      const selected = recipeForEntry(entry.id)?.products.map(selection => resolveProduct(selection).product.id) ?? entry.catalogProductIds;
-      const product = catalog.flatMap(category => category.items).find(product => product.id === selected[0]);
       await page.locator(`.recipe-current a[href*="product=${product.id}#"]`).press("Enter");
       const row = page.locator(`#product-${product.id}`);
       await expect(row.getByRole("heading")).toBeInViewport();
       await expect(row.locator("strong")).toHaveText(catalogPrice(product.price));
-      const channels = row.locator('.catalog-product-order__channels a[href^="https://t.me/"], .catalog-product-order__channels a[href^="https://wa.me/"]');
-      await expect(channels).toHaveCount(2);
-      for (const channel of await channels.all()) {
-        const draft = new URL(await channel.getAttribute("href")).searchParams.get("text");
-        expect(plain(draft)).toContain(plain(product.name));
-        expect(plain(draft)).toContain(plain(catalogPrice(product.price)));
-      }
+      await expectOrderDrafts(row.locator('.catalog-product-order__channels a[href^="https://t.me/"], .catalog-product-order__channels a[href^="https://wa.me/"]'), product);
     });
   }
   test(`publication ${entry.id}: readable without JavaScript`, async ({ browser, baseURL }) => {

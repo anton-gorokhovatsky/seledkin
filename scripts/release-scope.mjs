@@ -9,9 +9,22 @@ import { catalogDataChanges, editorialOnly, editorialReleaseIds } from "./editor
 // sources cannot use a shorter gate when the generated result changes structure.
 const tooling = /^(?:(?:tests|scripts|templates|content|docs|\.github)\/|playwright(?:\.editorial)?\.config\.mjs$|[^/]+\.md$)/;
 const releaseScopeFile = "scripts/release-scope.mjs";
+const staticCheckFile = "scripts/check-static.mjs";
 const pagesWorkflowFile = ".github/workflows/pages.yml";
 const releaseCodeFiles = new Set([releaseScopeFile, pagesWorkflowFile]);
 const workflowFile = /^\.github\/workflows\/[^/]+\.ya?ml$/;
+// The December media audit verified that these former-layout pictures have no
+// consumers. Only their complete removal and exact checklist update can
+// accompany an editorial release without widening its browser checks.
+const retiredPhotos = new Set([
+  "assets/caviar-close.jpg",
+  "assets/gallery-large.jpg",
+  "assets/gallery-small-3.jpg",
+  "assets/gallery-small-4.jpg",
+  "assets/hero-ocean.jpg",
+  "assets/salmon-dish.jpg",
+  "assets/salmon-fillet.jpg",
+]);
 
 function isReleaseMaintenance({ path, before, after }) {
   if (path === releaseScopeFile) return true;
@@ -427,6 +440,19 @@ function onlyRecipePricesFromCatalog({ before, after }, catalogChange) {
   return expected !== before && expected === after;
 }
 
+function retiredPhotoChanges(changes) {
+  const removed = changes.filter(({ path, status }) => status === "D" && retiredPhotos.has(path));
+  const checklist = changes.find(({ path }) => path === staticCheckFile);
+  if (removed.length !== retiredPhotos.size || !checklist?.before || !checklist.after) return [];
+  let expected = checklist.before;
+  for (const { path } of removed) {
+    const line = `  "${path}",\n`;
+    if (expected.split(line).length !== 2) return [];
+    expected = expected.replace(line, "");
+  }
+  return expected === checklist.after ? [...removed, checklist] : [];
+}
+
 export function classifyRelease(changes) {
   // Unknown comparison bases retain the full gate.
   if (!changes) return "full";
@@ -436,7 +462,8 @@ export function classifyRelease(changes) {
   // An existing recipe can display the price of a product featured in a new post.
   // Preserve the short gate only when those rendered amounts explain the entire diff.
   const catalogChange = changes.find(({ path }) => path === "assets/catalog-data.js");
-  const editorialChanges = changes.filter(change => !isReleaseMaintenance(change)
+  const photoCleanup = new Set(retiredPhotoChanges(changes));
+  const editorialChanges = changes.filter(change => !isReleaseMaintenance(change) && !photoCleanup.has(change)
     && (change.path !== "recipes/index.html" || !onlyRecipePricesFromCatalog(change, catalogChange)));
   if (editorialOnly(editorialChanges)) return "editorial";
   if (published.every(({ path, before, after }) => path.endsWith(".html") && onlyTypography(before, after))) return "typography";
@@ -449,12 +476,17 @@ export function readReleaseChanges(base) {
   if (!/^[a-f0-9]{40}$/i.test(base || "") || /^0+$/.test(base)) return null;
   const git = args => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   try {
-    const paths = git(["diff", "--name-only", "--no-renames", "-z", base, "HEAD"]).split("\0").filter(Boolean);
+    const entries = git(["diff", "--name-status", "--no-renames", "-z", base, "HEAD"]).split("\0").filter(Boolean);
     const content = (ref, path) => {
       try { return git(["show", `${ref}:${path}`]); } catch { return null; }
     };
-    return paths.map(path => ({ path, ...(/\.(?:html|json|xml|css|js|ya?ml)$/.test(path)
-      ? { before: content(base, path), after: content("HEAD", path) } : {}) }));
+    const changes = [];
+    for (let index = 0; index < entries.length; index += 2) {
+      const [status, path] = entries.slice(index, index + 2);
+      changes.push({ path, status, ...(path === staticCheckFile || /\.(?:html|json|xml|css|js|ya?ml)$/.test(path)
+        ? { before: content(base, path), after: content("HEAD", path) } : {}) });
+    }
+    return changes;
   } catch {
     return null;
   }
