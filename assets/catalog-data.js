@@ -235,6 +235,7 @@ export const inventory = [
       item("chicken-thigh-cutlets", "kg", "Котлеты из фарша филе куриного бедра", "1400 ₽/кг", null, {"introduced":"2026-10-21","priceSource":{"file":"content/prices/oleg-2026-10-21.txt","line":343}}),
       item("chuka-salad", "kg", "Салат чука", "950 ₽/кг", "Весовой", {"introduced":"2026-10-21","priceSource":{"file":"content/prices/oleg-2026-10-21.txt","line":354}}),
       item("zander-aspic-300", "pack", "Заливное из филе судака на осетровом бульоне", "390 ₽/0,3 кг", null, {"introduced":"2026-10-21","priceSource":{"file":"content/prices/oleg-2026-10-21.txt","line":380}}),
+      item("lampreys-in-jelly", "kg", "Ивангородские миноги в желе", "4900 ₽/кг", "Продаются вразвес", {"source":"https://t.me/kapitanseledkin/714"}),
     ],
   },
   {
