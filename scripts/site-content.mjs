@@ -10,12 +10,22 @@ const site = JSON.parse(read("content/site.json"));
 export const store = site.store;
 const validHours = hours => hours && /^([01]\d|2[0-3]):[0-5]\d$/.test(hours.open)
   && /^([01]\d|2[0-3]):[0-5]\d$/.test(hours.close) && hours.open < hours.close;
+const validDate = value => {
+  const parsed = new Date(`${value}T12:00:00Z`);
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+};
 if (store.timeZone !== "Europe/Moscow" || !validHours(store.hours)) throw new Error("Invalid regular shop hours");
 for (const [date, hours] of Object.entries(store.exceptions)) {
-  const parsed = new Date(`${date}T12:00:00Z`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(parsed.getTime())
-    || parsed.toISOString().slice(0, 10) !== date || (hours !== null && !validHours(hours))) {
+  if (!validDate(date) || (hours !== null && !validHours(hours))) {
     throw new Error(`Invalid shop-hours exception: ${date}`);
+  }
+}
+const holidayDelivery = site.delivery.holiday;
+if (holidayDelivery) {
+  const { lastDeliveryDay, courierThrough, resumesOn } = holidayDelivery;
+  if (!validDate(lastDeliveryDay) || !validDate(courierThrough) || courierThrough < lastDeliveryDay
+    || (resumesOn !== null && (!validDate(resumesOn) || resumesOn <= lastDeliveryDay))) {
+    throw new Error("Invalid holiday delivery dates");
   }
 }
 export const regularHours = `Ежедневно с&nbsp;${store.hours.open} до&nbsp;${store.hours.close}`;
@@ -76,10 +86,23 @@ const escape = value => String(value).replaceAll("&", "&amp;").replaceAll('"', "
 const plain = value => value.replaceAll("&nbsp;", "\u00a0").replaceAll("&amp;", "&").replaceAll("&quot;", '"');
 const text = value => escape(typographText(plain(value)));
 
+function renderHolidayDeliveryNotice({ lastDeliveryDay, courierThrough }) {
+  return `            <aside class="delivery-waybill__notice" aria-labelledby="delivery-notice-title" hidden>
+              <h3 id="delivery-notice-title">Праздничный график</h3>
+              <p><strong><time datetime="${lastDeliveryDay}">${date({ date: lastDeliveryDay }, false)}</time></strong> — последний день доставки из лавки.</p>
+              <p>Затем <strong>до <time datetime="${courierThrough}" data-delivery-through>${date({ date: courierThrough }, false)}</time></strong> можно вызвать курьера самостоятельно. Заранее согласуйте и оплатите заказ.</p>
+            </aside>`;
+}
+
 export function renderDelivery(view) {
   const { area, priceRub, timing, minimumOrderRub } = site.delivery;
   const price = text(`${priceRub} ₽`);
-  if (view === "waybill") return `<p class="delivery-source__lead">${text("Мы доставляем нашу продукцию домой или в офис")} <em>${text(`${timing[0].toLowerCase()}${timing.slice(1)}.`)}</em></p>
+  const paused = "Доставка лавки временно приостановлена.";
+  const schedule = holidayDelivery
+    ? ` data-shop-delivery-through="${holidayDelivery.lastDeliveryDay}"${holidayDelivery.resumesOn ? ` data-shop-delivery-resumes="${holidayDelivery.resumesOn}"` : ""} hidden`
+    : "";
+  if (view === "waybill") {
+    const terms = `<p class="delivery-source__lead">${text("Мы доставляем нашу продукцию домой или в офис")} <em>${text(`${timing[0].toLowerCase()}${timing.slice(1)}.`)}</em></p>
             <div class="delivery-waybill__charge">
               <p class="delivery-waybill__price">${price.replace(/( ₽)$/, "<span>$1</span>")}</p>
               <p class="delivery-waybill__area">${text(`${site.address.city}, ${area}`)}</p>
@@ -87,12 +110,19 @@ export function renderDelivery(view) {
             <p class="delivery-source__terms">${minimumOrderRub === 0
     ? "Минимальной суммы заказа нет, это удобно."
     : `Минимальная сумма заказа — ${text(`${minimumOrderRub} ₽`)}.`}</p>`;
+    return holidayDelivery ? `${renderHolidayDeliveryNotice(holidayDelivery)}
+            <div class="delivery-waybill__regular"${schedule}>
+${terms}
+            </div>
+            <p class="delivery-source__terms" data-shop-delivery-paused hidden>${paused}</p>` : terms;
+  }
   if (view === "home") return `Стоимость доставки ${text(area)} — <strong>${price}.</strong> ${minimumOrderRub === 0
     ? "Минимальной суммы заказа нет, это удобно."
     : `Минимальная сумма заказа — ${text(`${minimumOrderRub} ₽`)}.`}`;
-  return `Доставка по Москве ${text(area)} — ${price}, ${minimumOrderRub === 0
+  const summary = `Доставка по Москве ${text(area)} — ${price}, ${minimumOrderRub === 0
     ? "без минимальной суммы заказа."
     : `от ${text(`${minimumOrderRub} ₽`)} за заказ.`}`;
+  return holidayDelivery ? `<span${schedule}>${summary}</span><span data-shop-delivery-paused hidden>${paused}</span>` : summary;
 }
 
 export function renderPricePreview() {

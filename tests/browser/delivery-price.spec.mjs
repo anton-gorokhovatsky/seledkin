@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
 test("delivery terms fit with enlarged text and user spacing @delivery", async ({ page }, testInfo) => {
-  await page.clock.setFixedTime(new Date("2026-12-27T14:00:00Z"));
+  await page.clock.setFixedTime(new Date("2026-12-20T14:00:00Z"));
   await page.route("**/qa-reflow-serif.ttf", async route => route.fulfill({
     contentType: "font/ttf",
     body: await readFile(new URL("../fixtures/fonts/DejaVuSerif.ttf", import.meta.url)),

@@ -43,9 +43,42 @@ test("the delivery notice expires at midnight in Moscow @delivery", async ({ pag
   await page.clock.fastForward(1_100);
   await expect(notice).toBeHidden();
   await expect(notice).toHaveCSS("display", "none");
+  await expect(page.locator("[data-shop-delivery-paused]")).toBeVisible();
   await page.reload();
   await expect(notice).toBeHidden();
-  await expect(page.locator(".delivery-waybill__price")).toHaveText("490 ₽");
+  await expect(page.locator(".delivery-waybill__price")).toBeHidden();
+  await expect(page.locator("[data-shop-delivery-paused]")).toBeVisible();
+});
+
+test("shop delivery terms pause after the last Moscow day across both pages @delivery", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install({ time: new Date("2026-12-20T20:59:50Z") });
+  await page.clock.pauseAt(new Date("2026-12-20T20:59:58Z"));
+  const terms = page.locator("[data-shop-delivery-through]");
+  const paused = page.locator("[data-shop-delivery-paused]");
+  await page.goto("catalog/?audit=delivery-pause");
+  await expect(terms).toBeVisible();
+  await expect(terms).toContainText("490 ₽");
+  await page.goto("?audit=delivery-pause#delivery");
+  await expect(terms).toBeVisible();
+  await expect(terms).toContainText("в течение двух часов");
+  await page.clock.fastForward(2_100);
+  await expect(terms).toBeHidden();
+  await expect(page.locator(".delivery-waybill__notice")).toBeVisible();
+  await expect(page.locator("#delivery-order a[href^='tel:']")).toBeVisible();
+  await page.goto("catalog/?audit=delivery-pause");
+  await expect(terms).toBeHidden();
+  await expect(paused).toBeVisible();
+  await page.clock.fastForward(17 * 86_400_000);
+  await expect(terms).toBeHidden();
+  await expect(paused).toBeVisible();
+  await terms.evaluate(node => { node.dataset.shopDeliveryResumes = "2027-01-08"; });
+  await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+  await expect(terms).toBeHidden();
+  await expect(paused).toBeVisible();
+  await page.clock.fastForward(86_400_000);
+  await expect(terms).toBeVisible();
+  await expect(paused).toBeHidden();
 });
 
 test("sunlight shares one state between the hero and menu, below their text @store-environment", async ({ page }) => {

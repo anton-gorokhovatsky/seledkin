@@ -2201,6 +2201,10 @@ a.source-brand {
   display: none;
 }
 
+.delivery-waybill__regular:not([hidden]) {
+  display: contents;
+}
+
 .delivery-waybill__notice h3,
 .delivery-waybill__notice p {
   margin: 0;

@@ -247,6 +247,18 @@ function onlyFooterLayout(before, after) {
     && stable(oldRegions[0].replace(backLink, "")) === stable(newRegions[0]);
 }
 
+function onlyDeliveryMarkup(before, after, name) {
+  const region = new RegExp(`<!-- shared:${name}:start -->([\\s\\S]*?)<!-- shared:${name}:end -->`, "g");
+  const tags = /<\/?(?:aside|div|p|h3|time|span|strong|em)(?:\s+(?:(?:class|id|aria-labelledby|datetime|data-shop-delivery-through|data-shop-delivery-resumes)="[^"<>]*"|hidden|data-delivery-through|data-shop-delivery-paused))*\s*>/g;
+  const outside = html => {
+    const matches = [...html.matchAll(region)];
+    if (matches.length !== 1 || /[<>]/.test(matches[0][1].replace(tags, ""))) return null;
+    return html.replace(region, "");
+  };
+  const oldOutside = outside(before);
+  return before !== after && oldOutside !== null && oldOutside === outside(after);
+}
+
 function homeBrowserTags(before, after) {
   if (JSON.stringify(before.match(activeContent)) !== JSON.stringify(after.match(activeContent))) return null;
   // Only a static notice at the start of the existing delivery terms can use this gate.
@@ -254,6 +266,7 @@ function homeBrowserTags(before, after) {
   const beforeNotice = before.replace(deliveryNotice, "$1");
   const afterNotice = after.replace(deliveryNotice, "$1");
   if (beforeNotice === afterNotice && (beforeNotice !== before || afterNotice !== after)) return new Set(["@delivery"]);
+  if (onlyDeliveryMarkup(beforeNotice, afterNotice, "delivery-terms")) return new Set(["@delivery"]);
 
   const tags = new Set();
   for (const name of ["journal-hero", "journal-hero-products", "journal-preview", "mobile-hero", "recipe-home"]) {
@@ -350,7 +363,7 @@ function cssTags(before, after, recipeSheet = false) {
           : onlyEditorialLinkAlignment(oldRules.get(key), newRules.get(key), selector) ? "@editorial-links"
           : onlyRecipeCaptionWrapping(oldRules.get(key), newRules.get(key), selector) ? "@recipes"
           : onlyHeroActionLabelOffset(oldRules.get(key), newRules.get(key), selector) ? "@hero-journal"
-          : /^\s*\.delivery-waybill__(?:price(?:\s+span)?|notice(?:\[hidden\]|\s+(?:h3|p))?)\s*$/.test(selector) ? "@delivery"
+          : /^\s*\.delivery-waybill__(?:price(?:\s+span)?|notice(?:\[hidden\]|\s+(?:h3|p))?|regular:not\(\[hidden\]\))\s*$/.test(selector) ? "@delivery"
           : /^\s*\.source-footer__(?:base|credit|legal)(?=[\s>.#[:]|$)/.test(selector) ? "@signature"
           : /^\s*\.source-footer__(?:content|details|portrait|postscript|channels)(?=[\s>.#[:]|$)/.test(selector) ? "@footer"
           : recipeSheet && /^\s*(?:\.(?:recipes?-)[\w-]+|\[data-recipe-)[^,]*$/.test(selector) ? "@recipes"
@@ -407,6 +420,10 @@ export function scopedBrowserTags(changes) {
       if (onlyMenuRoutes(oldHtml, newHtml)) { tags.add("@navigation"); continue; }
       if (onlyProductTargets(oldHtml, newHtml)) { tags.add("@catalog"); continue; }
       if (onlyFooterLayout(oldHtml, newHtml)) { tags.add("@footer"); tags.add("@signature"); continue; }
+      if (path === "catalog/index.html" && onlyDeliveryMarkup(oldHtml, newHtml, "delivery-summary")) {
+        tags.add("@delivery");
+        continue;
+      }
       if (path === "index.html") {
         const affected = homeBrowserTags(oldHtml, newHtml);
         if (!affected) return null;

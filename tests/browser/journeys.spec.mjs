@@ -347,7 +347,8 @@ test("all pages and open navigation pass axe in both watches", async ({ browser,
   }
 });
 
-test("ordinary sections share one continuous surface and delivery keeps its content", async ({ page }) => {
+test("ordinary sections share one continuous surface and delivery keeps its content @delivery", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-20T14:00:00Z"));
   await page.goto("");
   for (const theme of ["light", "dark"]) {
     await page.evaluate(value => localStorage.setItem("seledkin-theme", value), theme);
@@ -366,7 +367,7 @@ test("ordinary sections share one continuous surface and delivery keeps its cont
       await expect(delivery.locator(".delivery-waybill__price")).toHaveText("490 ₽");
       await expect(delivery.locator(".delivery-source__lead")).toHaveText("Мы доставляем нашу продукцию домой или в офис в течение двух часов.");
       await expect(delivery.locator(".delivery-waybill__area")).toHaveText("Москва, в пределах МКАД");
-      await expect(delivery.locator(".delivery-source__terms")).toHaveText("Минимальной суммы заказа нет, это удобно.");
+      await expect(delivery.locator("[data-shop-delivery-through] .delivery-source__terms")).toHaveText("Минимальной суммы заказа нет, это удобно.");
       const photo = await delivery.locator("img").boundingBox();
       expect(photo.width / photo.height).toBeCloseTo(1, 2);
       const order = delivery.getByRole("link", { name: "Заказать в Телеграме", exact: true });

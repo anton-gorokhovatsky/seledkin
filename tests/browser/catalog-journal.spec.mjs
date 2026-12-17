@@ -109,7 +109,8 @@ test("an empty category search can broaden without losing the query or browser h
   }
 });
 
-test("homepage prices continue to the exact package and delivery terms stay beside the order @catalog", async ({ page }) => {
+test("homepage prices continue to the exact package and delivery terms stay beside the order @catalog @delivery", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-20T14:00:00Z"));
   await page.goto("#prices");
   await page.locator(".price-preview").getByRole("link", { name: "Чёрная икра" }).click();
   await expect(page.locator(".catalog-product:visible")).toHaveCount(1);
@@ -122,7 +123,7 @@ test("homepage prices continue to the exact package and delivery terms stay besi
   await expect(page.locator(".delivery-waybill__price")).toHaveText("490 ₽");
   await expect(page.locator("#delivery .delivery-source__lead")).toHaveText("Мы доставляем нашу продукцию домой или в офис в течение двух часов.");
   await expect(page.locator("#delivery .delivery-waybill__area")).toHaveText("Москва, в пределах МКАД");
-  await expect(page.locator("#delivery .delivery-source__terms")).toHaveText("Минимальной суммы заказа нет, это удобно.");
+  await expect(page.locator("#delivery [data-shop-delivery-through] .delivery-source__terms")).toHaveText("Минимальной суммы заказа нет, это удобно.");
 });
 
 test("catalog separates dated journal matches from current price rows @catalog", async ({ page }) => {

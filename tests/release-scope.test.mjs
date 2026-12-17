@@ -349,6 +349,23 @@ test("the delivery notice runs the delivery checks without hiding unrelated chan
   }
 });
 
+test("matching delivery terms on the homepage and catalog select only their shared checks", () => {
+  const region = (name, body) => `<!-- shared:${name}:start -->\n${body}\n<!-- shared:${name}:end -->`;
+  const terms = '<p>Доставка 490 ₽</p>';
+  const summary = 'Доставка 490 ₽';
+  const availability = 'data-shop-delivery-through="2026-12-20" hidden';
+  const pause = '<p data-shop-delivery-paused hidden>Доставка временно приостановлена.</p>';
+  const home = { path: "index.html",
+    before: `<main>${region("delivery-terms", terms)}</main>`,
+    after: `<main>${region("delivery-terms", `<div ${availability}>${terms}</div>${pause}`)}</main>` };
+  const catalog = { path: "catalog/index.html",
+    before: `<main><p>${region("delivery-summary", summary)}</p></main>`,
+    after: `<main><p>${region("delivery-summary", `<span ${availability}>${summary}</span>`)}</p></main>` };
+  assert.deepEqual(selectReleaseChecks([home, catalog]), { scope: "scoped", grep: "@delivery" });
+  assert.equal(classifyRelease([{ ...home, after: home.after.replace("<main>", '<main class="changed">') }, catalog]), "full");
+  assert.equal(classifyRelease([{ ...home, after: home.after.replace("<p data-shop-delivery-paused", '<p onclick="alert(1)" data-shop-delivery-paused') }, catalog]), "full");
+});
+
 test("shared tokens, mixed selectors, moved rules and unknown modules retain the full gate", () => {
   for (const [before, after] of [
     [':root{--ink:black}', ':root{--ink:blue}'],

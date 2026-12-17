@@ -5,15 +5,25 @@ const root = document.documentElement;
 const statuses = [...document.querySelectorAll("[data-store-status]")];
 const deliveryNotice = document.querySelector(".delivery-waybill__notice");
 const deliveryThrough = deliveryNotice?.querySelector("[data-delivery-through]")?.dateTime;
+const shopDelivery = document.querySelector("[data-shop-delivery-through]");
+const deliveryPaused = document.querySelector("[data-shop-delivery-paused]");
 let timer;
 
 function update() {
   window.clearTimeout(timer);
   if (document.hidden) return;
   const now = new Date();
-  if (deliveryThrough) {
+  if (deliveryThrough || shopDelivery) {
     const today = storeClock(now)?.date;
-    deliveryNotice.hidden = !today || today > deliveryThrough;
+    const resumes = shopDelivery?.dataset.shopDeliveryResumes;
+    const resumed = Boolean(today && resumes && today >= resumes);
+    const showNotice = Boolean(today && deliveryThrough && today <= deliveryThrough && !resumed);
+    if (deliveryNotice) deliveryNotice.hidden = !showNotice;
+    if (shopDelivery) {
+      const paused = Boolean(today && today > shopDelivery.dataset.shopDeliveryThrough && !resumed);
+      shopDelivery.hidden = !today || paused;
+      if (deliveryPaused) deliveryPaused.hidden = !paused || showNotice;
+    }
   }
   const status = storeStatus(now);
   for (const node of statuses) {
@@ -34,5 +44,5 @@ function update() {
 }
 
 document.addEventListener("visibilitychange", update);
-if (deliveryThrough) window.addEventListener("pageshow", update);
+if (deliveryThrough || shopDelivery) window.addEventListener("pageshow", update);
 update();

@@ -799,18 +799,21 @@
             <h2 id="delivery-title">Дос­тавка</h2>
           </header>
           <div class="delivery-waybill__receipt">
+<!-- shared:delivery-terms:start -->
             <aside class="delivery-waybill__notice" aria-labelledby="delivery-notice-title" hidden>
               <h3 id="delivery-notice-title">Праздничный график</h3>
               <p><strong><time datetime="2026-12-20">20 декабря</time></strong> — последний день доставки из лавки.</p>
               <p>Затем <strong>до <time datetime="2026-12-27" data-delivery-through>27 декабря</time></strong> можно вызвать курьера самостоятельно. Заранее согласуйте и оплатите заказ.</p>
             </aside>
-<!-- shared:delivery-terms:start -->
+            <div class="delivery-waybill__regular" data-shop-delivery-through="2026-12-20" hidden>
 <p class="delivery-source__lead">Мы доставляем нашу продукцию домой или в офис <em>в течение двух часов.</em></p>
             <div class="delivery-waybill__charge">
               <p class="delivery-waybill__price">490<span> ₽</span></p>
               <p class="delivery-waybill__area">Москва, в пределах МКАД</p>
             </div>
             <p class="delivery-source__terms">Минимальной суммы заказа нет, это удобно.</p>
+            </div>
+            <p class="delivery-source__terms" data-shop-delivery-paused hidden>Доставка лавки временно приостановлена.</p>
 <!-- shared:delivery-terms:end -->
           </div>
           <div class="delivery-waybill__finish">

@@ -15,7 +15,12 @@
     "area": "в пределах МКАД",
     "priceRub": 490,
     "timing": "В течение двух часов",
-    "minimumOrderRub": 0
+    "minimumOrderRub": 0,
+    "holiday": {
+      "lastDeliveryDay": "2026-12-20",
+      "courierThrough": "2026-12-27",
+      "resumesOn": null
+    }
   },
   "pricePreview": [
     { "category": "caviar", "name": "Черная икра", "label": "Чёрная икра", "description": "Осетровая, забойная, высшего качества" },
