@@ -9,7 +9,7 @@ async function connection(page, saveData, effectiveType = "4g") {
   }, { saveData, effectiveType });
 }
 
-test("shop status crosses Moscow boundaries without overriding an explicit watch", async ({ page }) => {
+test("shop status crosses Moscow boundaries without overriding an explicit watch @store-environment", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-10-01T07:59:00Z") });
   await page.clock.pauseAt(new Date("2026-10-01T07:59:58Z"));
   await page.addInitScript(() => localStorage.setItem("seledkin-theme", "dark"));
@@ -31,7 +31,24 @@ test("shop status crosses Moscow boundaries without overriding an explicit watch
   await expect(page.locator("#contacts [data-store-status]")).toHaveText("Откроемся сегодня в 11:00");
 });
 
-test("sunlight shares one state between the hero and menu, below their text", async ({ page }) => {
+test("the delivery notice expires at midnight in Moscow @delivery", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install({ time: new Date("2026-12-27T20:59:50Z") });
+  await page.clock.pauseAt(new Date("2026-12-27T20:59:58Z"));
+  await page.goto("?audit=delivery-expiry#delivery");
+  const notice = page.locator(".delivery-waybill__notice");
+  await expect(notice).toBeVisible();
+  await page.clock.fastForward(1_000);
+  await expect(notice).toBeVisible();
+  await page.clock.fastForward(1_100);
+  await expect(notice).toBeHidden();
+  await expect(notice).toHaveCSS("display", "none");
+  await page.reload();
+  await expect(notice).toBeHidden();
+  await expect(page.locator(".delivery-waybill__price")).toHaveText("490 ₽");
+});
+
+test("sunlight shares one state between the hero and menu, below their text @store-environment", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.setFixedTime(new Date("2026-10-01T15:00:00Z"));
   await page.addInitScript(() => localStorage.setItem("seledkin-theme", "light"));

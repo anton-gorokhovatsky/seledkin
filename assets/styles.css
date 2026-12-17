@@ -2197,6 +2197,10 @@ a.source-brand {
   font-size: var(--text-body);
 }
 
+.delivery-waybill__notice[hidden] {
+  display: none;
+}
+
 .delivery-waybill__notice h3,
 .delivery-waybill__notice p {
   margin: 0;

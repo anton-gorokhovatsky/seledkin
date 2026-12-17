@@ -1,14 +1,20 @@
-import { storeStatus } from "./store-time.js";
+import { storeClock, storeStatus } from "./store-time.js";
 import { seaLight } from "./sea-light.js";
 
 const root = document.documentElement;
 const statuses = [...document.querySelectorAll("[data-store-status]")];
+const deliveryNotice = document.querySelector(".delivery-waybill__notice");
+const deliveryThrough = deliveryNotice?.querySelector("[data-delivery-through]")?.dateTime;
 let timer;
 
 function update() {
   window.clearTimeout(timer);
   if (document.hidden) return;
   const now = new Date();
+  if (deliveryThrough) {
+    const today = storeClock(now)?.date;
+    deliveryNotice.hidden = !today || today > deliveryThrough;
+  }
   const status = storeStatus(now);
   for (const node of statuses) {
     if (status && node.textContent !== status.label) node.textContent = status.label;
@@ -28,4 +34,5 @@ function update() {
 }
 
 document.addEventListener("visibilitychange", update);
+if (deliveryThrough) window.addEventListener("pageshow", update);
 update();

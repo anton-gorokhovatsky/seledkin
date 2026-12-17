@@ -334,6 +334,12 @@ test("the delivery notice runs the delivery checks without hiding unrelated chan
   const styles = { path: "assets/styles.css", before: "", after: ".delivery-waybill__notice h3{margin:0}" };
   assert.deepEqual(selectReleaseChecks([home, styles]), { scope: "scoped", grep: "@delivery" });
   assert.deepEqual(selectReleaseChecks([{ ...home, before: after, after: before }]), { scope: "scoped", grep: "@delivery" });
+  const timed = after.replace('aria-labelledby="delivery-notice-title">', 'aria-labelledby="delivery-notice-title" hidden>')
+    .replace('datetime="2026-12-27">', 'datetime="2026-12-27" data-delivery-through>');
+  const clock = { path: "assets/store-environment.js", before: "storeStatus(now);", after: "updateNotice(now);" };
+  assert.deepEqual(selectReleaseChecks([{ ...home, before: after, after: timed }, clock]), {
+    scope: "scoped", grep: "@delivery|@store-environment",
+  });
   for (const changed of [
     after.replace("Доставка по Москве", "По всей России"),
     after.replace("<p>До", '<p onclick="alert(1)">До'),
