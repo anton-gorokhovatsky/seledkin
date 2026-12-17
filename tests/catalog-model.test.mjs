@@ -21,13 +21,15 @@ const findProducts = (query) => catalog.flatMap((category) => category.items
 test("curated package families preserve every sale identity and leave different products separate", () => {
   const families = catalog.flatMap(category => groupCatalogProducts(category.items));
   const allProducts = catalog.flatMap(category => category.items);
-  assert.equal(catalogPositionCount(catalog), 161);
-  assert.equal(families.flat().length, allProducts.length);
-  assert.deepEqual(families.flat().map(product => product.id).sort(), allProducts.map(product => product.id).sort());
-  assert.deepEqual(families.filter(group => group.length > 1).map(group => group.map(product => [product.id, packageLabel(product)])), [
+  const expectedPackages = [
     [["caviar-001", "50 г"], ["caviar-002", "125 г"], ["caviar-003", "250 г"], ["caviar-004", "500 г"]],
     [["seafood-004", "220 г"], ["seafood-005", "370 г"], ["premium-crab-630", "630 г"]],
-  ]);
+  ];
+  const variants = expectedPackages.reduce((count, group) => count + group.length - 1, 0);
+  assert.equal(catalogPositionCount(catalog), allProducts.length - variants);
+  assert.equal(families.flat().length, allProducts.length);
+  assert.deepEqual(families.flat().map(product => product.id).sort(), allProducts.map(product => product.id).sort());
+  assert.deepEqual(families.filter(group => group.length > 1).map(group => group.map(product => [product.id, packageLabel(product)])), expectedPackages);
   for (const group of families.filter(group => group.length > 1)) {
     assert.equal(new Set(group.map(product => product.name)).size, 1);
     assert.equal(new Set(group.map(product => product.description)).size, 1);
@@ -40,7 +42,10 @@ test("curated package families preserve every sale identity and leave different 
 test("customers find stocked products using everyday names and inflected words", () => {
   assert.equal(findProducts("креветки").length, 7);
   assert.equal(findProducts("кальмары").length, 3);
-  assert.deepEqual(findProducts("селёдка"), ["Филе сельди холодного копчения «По-Датски»", "Сельдь слабосоленая"]);
+  assert.deepEqual(findProducts("селёдка"), [
+    "Филе сельди холодного копчения «По-Датски»", "Сельдь слабосоленая", "Малосольная тихоокеанская сельдь",
+  ]);
+  assert.deepEqual(findProducts("тихоокеанская сельдь"), ["Малосольная тихоокеанская сельдь"]);
   assert.deepEqual(findProducts("лосось"), ["Филе лосося", "Стейк лосося", "Лосось слабосоленый"]);
   assert.deepEqual(findProducts("треска"), findProducts("трески"));
   assert.deepEqual(findProducts("СЕВЕРНЫЕ, креветки"), ["Креветка северная в/м"]);
