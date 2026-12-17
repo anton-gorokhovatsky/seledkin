@@ -2188,6 +2188,26 @@ a.source-brand {
   margin-bottom: 1.5rem;
 }
 
+.delivery-waybill__notice {
+  display: grid;
+  gap: 0.5rem;
+  max-inline-size: 44ch;
+  padding-inline-start: 1rem;
+  border-inline-start: 2px solid var(--brass);
+  font-size: var(--text-body);
+}
+
+.delivery-waybill__notice h3,
+.delivery-waybill__notice p {
+  margin: 0;
+  font-size: inherit;
+}
+
+.delivery-waybill__notice h3 {
+  font-family: var(--sans);
+  font-weight: 600;
+}
+
 .delivery-waybill__price {
   margin: 0;
   color: var(--blue);

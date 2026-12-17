@@ -320,6 +320,29 @@ test("delivery price styles select their reflow scenario without admitting other
   }
 });
 
+test("the delivery notice runs the delivery checks without hiding unrelated changes", () => {
+  const receipt = '<div class="delivery-waybill__receipt">\n';
+  const before = `<main>${receipt}<p>Доставка по Москве</p></div></main>`;
+  const notice = `  <aside class="delivery-waybill__notice" aria-labelledby="delivery-notice-title">
+    <h3 id="delivery-notice-title">Праздничный график</h3>
+    <p><strong><time datetime="2026-12-20">20 декабря</time></strong> — последний день доставки.</p>
+    <p>До <time datetime="2026-12-27">27 декабря</time> можно вызвать курьера.</p>
+  </aside>
+`;
+  const after = before.replace(receipt, receipt + notice);
+  const home = { path: "index.html", before, after };
+  const styles = { path: "assets/styles.css", before: "", after: ".delivery-waybill__notice h3{margin:0}" };
+  assert.deepEqual(selectReleaseChecks([home, styles]), { scope: "scoped", grep: "@delivery" });
+  assert.deepEqual(selectReleaseChecks([{ ...home, before: after, after: before }]), { scope: "scoped", grep: "@delivery" });
+  for (const changed of [
+    after.replace("Доставка по Москве", "По всей России"),
+    after.replace("<p>До", '<p onclick="alert(1)">До'),
+    after.replace("<p>До", "<p><iframe src=\"/map/\"></iframe>До"),
+  ]) {
+    assert.equal(classifyRelease([{ ...home, after: changed }, styles]), "full");
+  }
+});
+
 test("shared tokens, mixed selectors, moved rules and unknown modules retain the full gate", () => {
   for (const [before, after] of [
     [':root{--ink:black}', ':root{--ink:blue}'],

@@ -1,13 +1,19 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
-test("delivery price fits with enlarged text and user spacing @delivery", async ({ page }, testInfo) => {
+test("delivery terms fit with enlarged text and user spacing @delivery", async ({ page }, testInfo) => {
   await page.route("**/qa-reflow-serif.ttf", async route => route.fulfill({
     contentType: "font/ttf",
     body: await readFile(new URL("../fixtures/fonts/DejaVuSerif.ttf", import.meta.url)),
   }));
   await page.goto("?audit=delivery-price#delivery");
   const price = page.locator(".delivery-waybill__price");
+  const notice = page.locator(".delivery-waybill__notice");
+  const hasNotice = await notice.count() > 0;
+  if (hasNotice) {
+    await expect(notice.getByRole("heading")).toBeVisible();
+    await expect(notice.locator("time")).toHaveCount(2);
+  }
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     for (const mode of ["normal", "enlarged", "wide-serif"]) {
@@ -33,6 +39,11 @@ test("delivery price fits with enlarged text and user spacing @delivery", async 
       });
       await expect(price).toHaveText("490 ₽");
       expect(bounds.overflow, JSON.stringify(bounds)).toBeLessThanOrEqual(1);
+      if (hasNotice) {
+        await expect(notice).toBeVisible();
+        const noticeOverflow = await notice.evaluate(node => node.scrollWidth - node.clientWidth);
+        expect(noticeOverflow).toBeLessThanOrEqual(1);
+      }
       for (const line of bounds.text) {
         expect(line.left).toBeGreaterThanOrEqual(bounds.left - 1);
         expect(line.right, JSON.stringify({ mode, ...bounds })).toBeLessThanOrEqual(bounds.right + 1);

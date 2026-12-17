@@ -248,6 +248,12 @@ function onlyFooterLayout(before, after) {
 
 function homeBrowserTags(before, after) {
   if (JSON.stringify(before.match(activeContent)) !== JSON.stringify(after.match(activeContent))) return null;
+  // Only a static notice at the start of the existing delivery terms can use this gate.
+  const deliveryNotice = /(<div class="delivery-waybill__receipt">\n)[ \t]*<aside class="delivery-waybill__notice" aria-labelledby="delivery-notice-title">\s*<h3 id="delivery-notice-title">[^<>]+<\/h3>(?:\s*<p>(?:[^<>]|<\/?strong>|<time datetime="\d{4}-\d{2}-\d{2}">|<\/time>)+<\/p>){2}\s*<\/aside>\n/;
+  const beforeNotice = before.replace(deliveryNotice, "$1");
+  const afterNotice = after.replace(deliveryNotice, "$1");
+  if (beforeNotice === afterNotice && (beforeNotice !== before || afterNotice !== after)) return new Set(["@delivery"]);
+
   const tags = new Set();
   for (const name of ["journal-hero", "journal-hero-products", "journal-preview", "mobile-hero", "recipe-home"]) {
     const start = `<!-- shared:${name}:start -->`, end = `<!-- shared:${name}:end -->`;
@@ -342,7 +348,7 @@ function cssTags(before, after, recipeSheet = false) {
           : onlyEditorialLinkAlignment(oldRules.get(key), newRules.get(key), selector) ? "@editorial-links"
           : onlyRecipeCaptionWrapping(oldRules.get(key), newRules.get(key), selector) ? "@recipes"
           : onlyHeroActionLabelOffset(oldRules.get(key), newRules.get(key), selector) ? "@hero-journal"
-          : /^\s*\.delivery-waybill__price(?:\s+span)?\s*$/.test(selector) ? "@delivery"
+          : /^\s*\.delivery-waybill__(?:price(?:\s+span)?|notice(?:\s+(?:h3|p))?)\s*$/.test(selector) ? "@delivery"
           : /^\s*\.source-footer__(?:base|credit|legal)(?=[\s>.#[:]|$)/.test(selector) ? "@signature"
           : /^\s*\.source-footer__(?:content|details|portrait|postscript|channels)(?=[\s>.#[:]|$)/.test(selector) ? "@footer"
           : recipeSheet && /^\s*(?:\.(?:recipes?-)[\w-]+|\[data-recipe-)[^,]*$/.test(selector) ? "@recipes"
