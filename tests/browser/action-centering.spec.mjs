@@ -41,10 +41,6 @@ test('action labels stay vertically centred and editorial harpoons stay beside t
         }
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width} ${route}`).toBeLessThanOrEqual(1);
-      if (!route && width >= 1024) {
-        const centres = await page.locator('.source-hero__actions > a > span').evaluateAll(spans => spans.map(span => {const r=span.getBoundingClientRect(); return (r.top+r.bottom)/2;}));
-        expect(Math.abs(centres[0] - centres[1])).toBeLessThan(2);
-      }
       evidence.push({width, route, readings});
     }
   }
@@ -75,9 +71,12 @@ test('homepage action controls keep their layout, full labels and first-line har
           const canvas = document.createElement('canvas').getContext('2d');
           canvas.font = `${css.fontStyle} ${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
           const cap = canvas.measureText('I').actualBoundingBoxAscent;
+          const labelText = label.textContent.trim();
+          const ink = canvas.measureText(css.textTransform === 'uppercase' ? labelText.toUpperCase() : labelText);
           const firstCapCentre = baseline - cap / 2;
           const box = link.getBoundingClientRect(), arrow = link.querySelector('svg')?.getBoundingClientRect();
           return { label: label.textContent, lineCount, firstCapCentre,
+            inkCentre: baseline + (ink.actualBoundingBoxDescent - ink.actualBoundingBoxAscent) / 2,
             capCentre: firstCapCentre + (lineCount - 1) * parseFloat(css.lineHeight) / 2,
             top: box.top, bottom: box.bottom, height: box.height, width: box.width,
             centre: box.top + box.height / 2,
@@ -88,10 +87,16 @@ test('homepage action controls keep their layout, full labels and first-line har
           expect(reading.height).toBeGreaterThanOrEqual(44);
           expect(reading.clipped, reading.label).toBe(false);
         }
-        if (!enlarged) expect(readings[1].lineCount, `${theme} ${width}px journal first load`).toBe(1);
+        if (!enlarged) {
+          for (const reading of readings) {
+            expect(reading.lineCount, reading.label).toBe(1);
+            expect(Math.abs(reading.inkCentre - reading.centre), reading.label).toBeLessThan(1.5);
+          }
+          expect(Math.abs(readings[0].inkCentre - readings[1].inkCentre)).toBeLessThan(1.5);
+        }
         expect(Math.abs(readings[1].arrowAxis - readings[1].firstCapCentre), 'harpoon follows first capital line').toBeLessThan(.75);
-        // Optical placement is reviewed on unchanged screenshots; font bbox
-        // centres do not prove it. This gate checks the actual control layout.
+        // The aligned physical controls also need to preserve their size and
+        // placement when the label wraps at enlarged text.
         if (Math.min(readings[0].bottom, readings[1].bottom) > Math.max(readings[0].top, readings[1].top)) {
           expect(Math.abs(readings[0].centre - readings[1].centre), `${theme} ${width}px control row`).toBeLessThan(.75);
         } else expect(readings[1].top).toBeGreaterThanOrEqual(readings[0].bottom);

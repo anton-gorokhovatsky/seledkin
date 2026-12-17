@@ -90,8 +90,10 @@ test("updated search and journal counters keep their number and noun together", 
   await expect(page.locator("[data-catalog-count]")).toHaveText("3 позиции");
   expect(await page.locator("[data-catalog-count]").textContent()).toBe("3\u00a0позиции");
   await page.locator("[data-catalog-search]").fill("эталонная");
-  await expect(page.locator("[data-catalog-count]")).toHaveText("В каталоге нет совпадений · Из журнала: 1");
-  expect(await page.locator("[data-catalog-count]").textContent()).toContain("Из\u00a0журнала: 1");
+  await expect(page.locator("[data-journal-result]:visible").first()).toBeVisible();
+  const journalMatches = await page.locator("[data-journal-result]:visible").count();
+  await expect(page.locator("[data-catalog-count]")).toHaveText(`В каталоге нет совпадений · Из журнала: ${journalMatches}`);
+  expect(await page.locator("[data-catalog-count]").textContent()).toContain(`Из\u00a0журнала: ${journalMatches}`);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("");
   await page.locator("[data-hero-journal-next]").click();
@@ -243,7 +245,7 @@ test("section headings retain their text line and footer channels follow their p
   }
 });
 
-test("button labels use the same optical centre in every page and open menu", async ({ page }) => {
+test("button labels remain centred and fit every page and open menu", async ({ page }) => {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     for (const route of ["", "catalog/", "about/", "journal/", "journal/698/", "journal/683/", "404.html"]) {
@@ -256,14 +258,16 @@ test("button labels use the same optical centre in every page and open menu", as
           const label = el.querySelector(".source-button__label,[data-theme-label]");
           if (!label) return { missing: el.textContent.trim() };
           const r = el.getBoundingClientRect(), l = label.getBoundingClientRect();
-          const offset = new DOMMatrix(getComputedStyle(label).transform).m42;
-          return { missing: false, centreError: Math.abs(l.y + l.height / 2 - r.y - r.height / 2 - offset), offset, height: r.height, clipped: l.bottom > r.bottom || l.top < r.top };
+          const style = getComputedStyle(label);
+          const offset = new DOMMatrix(style.transform).m42;
+          return { missing: false, centreError: Math.abs(l.y + l.height / 2 - r.y - r.height / 2 - offset),
+            offset, fontSize: parseFloat(style.fontSize), height: r.height, clipped: l.bottom > r.bottom || l.top < r.top };
         }));
         expect(labels.length).toBeGreaterThan(0);
         for (const label of labels) {
           expect(label.missing).toBe(false);
           expect(label.centreError).toBeLessThan(0.7);
-          expect(label.offset).toBeGreaterThan(0);
+          expect(Math.abs(label.offset)).toBeLessThanOrEqual(label.fontSize * 0.1);
           // WebKit can report 43.999969 for a 44px box at a long-page offset.
           // Normalise floating-point coordinates, not the hit-area requirement.
           expect(Math.round(label.height * 1000) / 1000).toBeGreaterThanOrEqual(44);

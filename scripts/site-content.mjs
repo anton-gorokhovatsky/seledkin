@@ -583,9 +583,12 @@ function renderCurrentCatalogContext(entry) {
   const recipe = recipes.find(item => item.id === entry.id);
   if (!recipe) {
     const source = entry.source?.url ?? `https://t.me/kapitanseledkin/${entry.id}`;
+    const primaryId = heroJournalProductId(entry);
     const products = catalog.flatMap(category => category.items
       .filter(product => entry.catalogProductIds?.includes(product.id) || product.source === source)
-      .map(product => ({ category: category.slug, name: product.name, description: product.description })));
+      .map(product => ({ category: category.slug, product })))
+      .sort((a, b) => Number(b.product.id === primaryId) - Number(a.product.id === primaryId))
+      .map(({ category, product }) => ({ category, name: product.name, description: product.description }));
     return currentCatalogContext(products, "Из этой записи", "journal-current-title");
   }
   return currentCatalogContext(recipe.products,

@@ -235,8 +235,13 @@ test("the mobile afisha leads directly to shopping and desktop journal controls 
     await expect(counter).toHaveText("5 из 5");
     await noOverflow(page);
     await page.screenshot({ path: testInfo.outputPath(`hero-${width}-${height}-journal.png`) });
-    for (let previous = 0; previous < 4; previous++) await page.locator('[data-hero-journal-previous]').click();
-    await expect(counter).toHaveText('1 из 5');
+    // As with the forward steps, keep the pointer on the middle of the
+    // visible control while its hover style moves, and check each click.
+    const previousControl = await page.locator('[data-hero-journal-previous]').boundingBox();
+    for (let position = 4; position >= 1; position--) {
+      await page.mouse.click(previousControl.x + previousControl.width / 2, previousControl.y + previousControl.height / 2);
+      await expect(counter).toHaveText(`${position} из 5`);
+    }
     expect(await page.locator('[data-hero-journal-card]').evaluateAll(cards => cards.map(card => card.offsetWidth))).toEqual(firstLayout.widths);
     expect(await page.locator('.source-hero__journal-controls').evaluate(element => element.getBoundingClientRect().top + scrollY)).toBeCloseTo(firstLayout.navY, 0);
     await page.screenshot({ path: testInfo.outputPath(`hero-${width}-${height}-returned.png`) });

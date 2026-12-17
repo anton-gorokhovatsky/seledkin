@@ -29,9 +29,11 @@ test("a selling journal story leads to its exact current product and order list 
   expect(draft).toContain("3 740 ₽/кг");
   await page.goBack();
   await expect(current).toBeVisible();
-  for (const [id, target] of [[697, "eel-rillettes"], [698, "caspian-herring"]]) {
+  for (const [id, target] of [[697, "eel-rillettes"], [698, "caspian-herring"], [711, "caspian-herring"], [715, "pacific-salted-herring"]]) {
     await page.goto(`journal/${id}/`);
-    await expect(page.locator(`.recipe-current a[href="../../catalog/?product=${target}#product-${target}"]`)).toBeVisible();
+    const firstProduct = page.locator(".recipe-current .meal-product h3 a").first();
+    await expect(firstProduct).toBeVisible();
+    await expect(firstProduct).toHaveAttribute("href", `../../catalog/?product=${target}#product-${target}`);
   }
   await page.goto("journal/703/");
   const vendace = page.getByRole("region", { name: "Из этой записи", exact: true });
@@ -250,7 +252,11 @@ test("analytics reports intent once, ignores social reading, and excludes arbitr
   const calls = await page.evaluate(() => window.goalCalls.filter(call => call[1] === "reachGoal"));
   expect(calls.filter(call => call[2] === "catalog_search")).toHaveLength(2);
   expect(JSON.stringify(calls)).not.toContain("эталонная");
-  expect(calls.find(call => call[2] === "catalog_search_empty")[3]).toMatchObject({schema:2,products:0,journal:1,total_products:0,result:"journal_only"});
+  const journalMatches = await page.locator("[data-journal-result]:visible").count();
+  expect(journalMatches).toBeGreaterThan(0);
+  expect(calls.find(call => call[2] === "catalog_search_empty")[3]).toMatchObject({
+    schema: 2, products: 0, journal: journalMatches, total_products: 0, result: "journal_only",
+  });
   await page.getByRole("link",{name:"Телеграм-канал",exact:true}).click();
   expect(await page.evaluate(() => window.goalCalls.filter(call => call[2] === "order_click").length)).toBe(1);
   await page.goto("https://ks.fish/#contacts");

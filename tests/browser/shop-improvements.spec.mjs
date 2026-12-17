@@ -9,14 +9,17 @@ const featured = homeJournalEntries[0];
 const featuredRoute = new RegExp(`/journal/${featured.id}/$`);
 const latestRoute = new RegExp(`/journal/${latest.id}/$`);
 
-test("customer vocabulary finds existing products and preserves precise filters", async ({ page }) => {
+test("customer vocabulary finds existing products and preserves precise filters @catalog", async ({ page }) => {
   await page.goto("catalog/");
-  for (const [query, count] of [["креветки", 7], ["кальмары", 3], ["селедка", 2], ["лосось", 3], ["стейки лосося", 1], ["креветки северные", 1]]) {
+  for (const [query, count] of [["креветки", 7], ["кальмары", 3], ["селедка", 3], ["лосось", 3], ["стейки лосося", 1], ["креветки северные", 1]]) {
     await page.locator("[data-catalog-search]").fill(query);
     await expect(page.locator(".catalog-product:visible")).toHaveCount(count);
     await expect(page.locator("[data-catalog-empty]")).toBeHidden();
     expect(new URL(page.url()).searchParams.get("q")).toBe(query);
   }
+  await page.locator("[data-catalog-search]").fill("тихоокеанская сельдь");
+  await expect(page.locator(".catalog-product:visible")).toHaveCount(1);
+  await expect(page.locator("#product-pacific-salted-herring")).toBeVisible();
   await page.locator("[data-catalog-select]").selectOption("caviar");
   await expect(page.locator("[data-catalog-empty]")).toBeVisible();
 });

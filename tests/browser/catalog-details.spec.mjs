@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { categorySize } from "../helpers/catalog.mjs";
 
 test("the owner price list keeps new packages exact and unpriced products out of the catalog @catalog", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -22,7 +23,7 @@ test("the owner price list keeps new packages exact and unpriced products out of
   await page.addStyleTag({ content: `html { font-size: 200% !important; }
     * { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; }
     p { margin-bottom: 2em !important; }` });
-  await expect(page.locator(".catalog-product:visible")).toHaveCount(6);
+  await expect(page.locator(".catalog-product:visible")).toHaveCount(categorySize("prepared-meals"));
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   await page.locator("#product-zander-aspic-300").scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath("owner-prices-meals-320-text-200.png") });

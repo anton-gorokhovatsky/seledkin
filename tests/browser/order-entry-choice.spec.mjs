@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { catalog } from "../../assets/catalog-data.js";
 import { catalogPrice } from "../../assets/catalog-model.js";
 import { homeJournalEntries as currentJournal, mobileHomeEntries, resolveHomeProduct } from "../../scripts/site-content.mjs";
@@ -167,18 +168,21 @@ test("afisha order stays with its photo and remains readable at 320px with enlar
 });
 
 test("catalog advice stays readable in both watches with 320px reflow and enlarged spacing @catalog", async ({ page }, testInfo) => {
+  const publishedCatalog = readFileSync(new URL("../../catalog/index.html", import.meta.url), "utf8");
+  const quoteTags = /<div class="catalog-product-advice"><span>[^<]+<\/span><blockquote\b/g;
+  const quoteCount = [...publishedCatalog.matchAll(quoteTags)].length;
+  expect(quoteCount).toBeGreaterThan(0);
   await page.setViewportSize({ width: 320, height: 1000 });
   for (const theme of ["light", "dark"]) {
     await page.addInitScript(theme => localStorage.setItem("seledkin-theme", theme), theme);
     await page.goto("catalog/?audit=catalog-guidance");
-    // Quotes for withdrawn products stay in source data; current packages keep
-    // the applicable guidance without restoring products with blank prices.
-    await expect(page.locator(".catalog-product-advice blockquote")).toHaveCount(32);
+    const advice = page.locator(".catalog-product-advice blockquote");
+    await expect(advice).toHaveCount(quoteCount);
     await page.locator("#product-fillet-001").scrollIntoViewIfNeeded();
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: testInfo.outputPath(`catalog-guidance-320-${theme}.png`) });
     await page.addStyleTag({ content: "html { font-size: 200% !important; } * { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }" });
-    const quotes = await page.locator(".catalog-product-advice blockquote").evaluateAll(elements => elements.map(element => {
+    const quotes = await advice.evaluateAll(elements => elements.map(element => {
       const rect = element.getBoundingClientRect();
       const link = element.nextElementSibling?.getBoundingClientRect();
       return { left: rect.left, right: rect.right, bottom: rect.bottom, linkTop: link?.top ?? rect.bottom, clipped: element.scrollWidth - element.clientWidth };
