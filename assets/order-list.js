@@ -273,8 +273,7 @@ export function setupOrderList() {
     readStore();
     if (selected.has(button.value)) {
       render();
-      region.scrollIntoView({ block: "start", behavior: "instant" });
-      region.focus({ preventScroll: true });
+      showOrderList();
       return;
     }
     const wasEmpty = selected.size === 0;
@@ -293,7 +292,14 @@ export function setupOrderList() {
     update(`Убрано: ${productLabel(products.get(button.value))}`);
     addButtons.find(add => add.value === button.value).focus({ preventScroll: true });
   });
-  shortcut.addEventListener("click", () => region.focus({ preventScroll: true }));
+  // WebKit can focus the region while a previous focus scroll is still
+  // settling. Bring the destination into view on activation, keeping the
+  // native link responsible for the fragment and browser history.
+  function showOrderList() {
+    region.scrollIntoView({ block: "start", behavior: "instant" });
+    region.focus({ preventScroll: true });
+  }
+  shortcut.addEventListener("click", showOrderList);
   function sync() {
     if (!readStore()) return;
     render();
@@ -305,10 +311,7 @@ export function setupOrderList() {
   render();
   const preferredChannel = new URL(location.href).searchParams.get("channel");
   if (selected.size && location.hash === "#order-list" && ["telegram", "whatsapp"].includes(preferredChannel)) {
-    requestAnimationFrame(() => {
-      region.scrollIntoView({ block: "start", behavior: "instant" });
-      region.focus({ preventScroll: true });
-    });
+    requestAnimationFrame(showOrderList);
   }
   return { setSearchState(state) { needsHelp = state.needsHelp; render(); } };
 }

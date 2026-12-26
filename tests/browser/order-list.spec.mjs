@@ -169,6 +169,8 @@ for (const [width, height, theme, count] of [[320, 568, "light", 4], [320, 568, 
     await page.mouse.up();
     await shortcut.press("Enter");
     await expect(page.locator("#order-list")).toBeFocused();
+    await expect(page.locator("#order-list")).toBeInViewport();
+    await expect(page).toHaveURL(/#order-list$/);
     await expect(shortcut).toBeHidden();
     const actions = page.locator(".catalog-order-actions");
     await actions.scrollIntoViewIfNeeded();
