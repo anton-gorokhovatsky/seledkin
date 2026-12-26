@@ -175,7 +175,8 @@ test.describe('catalog button on a high-density screen', () => {
         let mass = 0, x = 0, y = 0;
         for (let j = Math.floor(h / 4); j < h * .75; j++) {
           for (let i = Math.floor(w / 5); i < w * .8; i++) {
-            const ink = Math.max(0, paper - pixels[(j * w + i) * 4] - 15);
+            // The automatic watch changes the sign of the contrast at closing.
+            const ink = Math.max(0, Math.abs(paper - pixels[(j * w + i) * 4]) - 15);
             mass += ink;
             x += ink * (i + .5 - w / 2);
             y += ink * (j + .5 - h / 2);
