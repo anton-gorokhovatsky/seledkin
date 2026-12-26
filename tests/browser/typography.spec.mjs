@@ -254,6 +254,23 @@ test("button labels remain centred and fit every page and open menu @control-opt
       for (const menu of [false, true]) {
         if (menu && route === "404.html") continue;
         if (menu) await page.locator("[data-menu-toggle]").click();
+        // The shop owns controls in the document. The signature has its own
+        // shadow root and a separate test for its hidden playback button.
+        const exceptions = await page.evaluate(() => {
+          const controls = document.querySelectorAll(
+            "button, summary, a.source-button, a.floating-menu, .catalog-order-shortcut, .source-hero__actions > a, [data-hero-journal-all]"
+          );
+          const offsets = new Map();
+          return [...controls].filter(el => {
+            const caps = el.matches(".source-button, .floating-menu, .theme-toggle");
+            const offset = getComputedStyle(el).getPropertyValue("--control-label-offset").trim();
+            if (!offsets.has(caps)) offsets.set(caps, offset);
+            const label = el.querySelector(":scope > :is(.source-button__label, .floating-menu__label, [data-theme-label], .control-label)");
+            const icon = el.querySelector(":scope > svg:only-child");
+            return !offset || offset !== offsets.get(caps) || (!label && !icon);
+          }).map(el => el.outerHTML.slice(0, 100));
+        });
+        expect(exceptions, route).toEqual([]);
         const labels = await page.locator(".source-button:visible, .theme-toggle:visible").evaluateAll(elements => elements.map(el => {
           const label = el.querySelector(".source-button__label,[data-theme-label]");
           if (!label) return { missing: el.textContent.trim() };

@@ -82,12 +82,12 @@ function renderProduct(product, category) {
                 <p class="catalog-product-handling">${text(detail.handling)}</p>` : ""}
                 <div class="catalog-product-controls">
                 <div class="catalog-product-actions" hidden>
-                  <button type="button" class="catalog-product-add" data-order-add value="${escape(productKey(category, product))}"><span>В список заказа</span></button>
+                  <button type="button" class="catalog-product-add" data-order-add value="${escape(productKey(category, product))}"><span class="control-label">В список заказа</span></button>
                   <span class="catalog-product-added" data-order-added aria-hidden="true" hidden>Добавлено</span>
-                  <button type="button" class="catalog-product-remove" data-order-remove value="${escape(productKey(category, product))}" aria-label="Убрать из списка: ${escape(productLabel(product))}" hidden>Убрать</button>
+                  <button type="button" class="catalog-product-remove" data-order-remove value="${escape(productKey(category, product))}" aria-label="Убрать из списка: ${escape(productLabel(product))}" hidden><span class="control-label">Убрать</span></button>
                 </div>
                 <details class="catalog-product-order">
-                  <summary id="order-${escape(product.id)}">Уточнить наличие<span class="visually-hidden">: ${escape(productLabel(product))}</span></summary>
+                  <summary id="order-${escape(product.id)}"><span class="control-label">Уточнить наличие</span><span class="visually-hidden">: ${escape(productLabel(product))}</span></summary>
                   <div class="catalog-product-order__channels">
                     <a href="${escape(links.telegram)}">В&nbsp;Телеграме</a>
                     <a href="${escape(links.whatsapp)}">В&nbsp;WhatsApp</a>
@@ -131,12 +131,12 @@ const products = catalog.map((category) => `
 
 const categories = [{ slug: "all", shortLabel: "Весь ассортимент" }, ...catalog];
 const filters = categories.map((category) => `
-                    <button type="button" data-category="${category.slug}" aria-pressed="${category.slug === "all"}">${text(category.shortLabel)}</button>`).join("");
+                    <button type="button" data-category="${category.slug}" aria-pressed="${category.slug === "all"}"><span class="control-label">${text(category.shortLabel)}</span></button>`).join("");
 const options = categories.map((category) => `
                     <option value="${category.slug}">${text(category.shortLabel)}</option>`).join("");
 let result = original.replace(/(data-catalog-count>\s*)[\d\s\u00a0]+позици(?:я|и|й)/, `$1${positionCount(catalogPositionCount(catalog))}`);
 for (const [key, content] of Object.entries({ products,
-  filters: filters + '\n                    <button type="button" data-category="other" data-legacy-category aria-pressed="false" hidden>Прежние «Новинки и прочее»</button>',
+  filters: filters + '\n                    <button type="button" data-category="other" data-legacy-category aria-pressed="false" hidden><span class="control-label">Прежние «Новинки и прочее»</span></button>',
   options: options + '\n                    <option value="other" data-legacy-category hidden>Прежние «Новинки и прочее»</option>',
 })) {
   const pattern = new RegExp(`(<!-- catalog-${key}:start -->)[\\s\\S]*?(<!-- catalog-${key}:end -->)`);

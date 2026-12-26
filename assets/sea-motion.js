@@ -28,7 +28,13 @@ function updateControls() {
   for (const button of toggles) {
     button.hidden = reducedMotion.matches;
     const stopped = paused || dataBlocked();
-    button.textContent = stopped ? "Включить движение" : "Остановить движение";
+    let label = button.querySelector(".control-label");
+    if (!label) {
+      label = document.createElement("span");
+      label.className = "control-label";
+      button.replaceChildren(label);
+    }
+    label.textContent = stopped ? "Включить движение" : "Остановить движение";
     button.setAttribute("aria-label", stopped ? "Включить движение фона" : "Остановить движение фона");
   }
 }

@@ -14,7 +14,7 @@
   --brass: #8a6b2f;
   --on-color: #ffffff;
   --on-image: #ffffff;
-  --button-height: 2.75rem;
+  --button-height: max(44px, 2.75rem);
   --button-padding-block: 0.75rem;
   --button-padding-inline: 1rem;
   --harpoon-inline-size: 1.4em;
@@ -110,7 +110,6 @@
   --text-catalog: 1rem;
   --text-interface: 0.875rem;
   --text-meta: 0.8125rem;
-  --control-label-offset: 0.04em;
   --page-intro-space: clamp(2rem, 1.5rem + 1vw, 3rem);
   --page-title-size: clamp(2.65rem, 1.5rem + 3vw, 4.5rem);
   --page-title-leading: 1.02;
@@ -519,6 +518,37 @@ a.source-brand {
   height: auto;
 }
 
+/* Shared control. Native actions and disclosures opt in automatically.
+   Links keep navigation semantics. Keep the hit area independent of the ink. */
+:where(button, summary, .source-button, .floating-menu, .catalog-order-shortcut,
+       .source-hero__journal-link, .source-hero__journal-control) {
+  /* The same font has different visible edges in mixed case and all caps. */
+  --control-label-offset: -0.04em;
+  display: inline-flex;
+  min-height: var(--button-height);
+  min-width: 0;
+  align-content: center;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  cursor: pointer;
+}
+
+:where(.source-button, .floating-menu, .theme-toggle) {
+  --control-label-offset: 0.04em;
+}
+
+:where(button, summary, a)[hidden] {
+  display: none;
+}
+
+/* The text variant keeps the icon on the first baseline when the label wraps. */
+:where(.source-hero__journal-link, .source-hero__journal-control--all, .afisha__change) {
+  align-items: first baseline;
+  padding-block: max(0px, calc((var(--button-height) - 1lh) / 2));
+}
+
+/* The filled, outline, filter and floating variants use the same inset. */
 .source-button,
 .theme-toggle,
 .floating-menu,
@@ -527,18 +557,13 @@ a.source-brand {
 .catalog-order-shortcut {
   /* Natural width keeps the visible inset equal, including inside flex/grid. */
   width: fit-content;
-  min-width: 0;
   max-width: 100%;
   flex-grow: 0;
   justify-self: start;
-  min-height: var(--button-height);
   padding: var(--button-padding-block) var(--button-padding-inline);
 }
 
 .source-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   border: 1px solid transparent;
   border-radius: 999px;
   color: var(--on-color);
@@ -546,7 +571,6 @@ a.source-brand {
   font-weight: 600;
   letter-spacing: 0.04em;
   line-height: 1.2;
-  text-align: center;
   text-decoration: none;
   text-transform: uppercase;
   overflow-wrap: normal;
@@ -567,37 +591,34 @@ button > .harpoon-mark:only-child > use {
   transform: translate(-4%, -4.5%);
 }
 
-/* Centre uppercase labels by their cap height, independent of font/browser
-   baseline metrics. Restore the trimmed leading as equal padding so button
-   heights, wrapped lines and enlarged text keep their existing space. */
-.source-button__label {
+/* The label owns the visible metrics, including its first-line icon.
+   Restore the leading symmetrically for wrapped and enlarged captions.
+   Uppercase and mixed case have different visible lower edges in Golos. */
+:is(.source-button__label, .floating-menu__label, [data-theme-label], .control-label) {
   display: block;
   min-width: 0;
 }
 
-.source-button__label,
-.theme-toggle [data-theme-label],
-.floating-menu__label {
-  /* Golos capitals need a small optical correction after metric centring. */
-  transform: translateY(var(--control-label-offset));
-}
-
-/* Snap the shared correction to a half CSS pixel at Retina scale. */
-@supports (transform: translateY(round(nearest, 1em, .5px))) {
-  .source-button__label,
-  .theme-toggle [data-theme-label],
-  .floating-menu__label {
-    transform: translateY(round(nearest, var(--control-label-offset), .5px));
-  }
-}
-
 @supports (text-box: trim-both cap alphabetic) and (padding-block: calc((1lh - 1cap) / 2)) {
-  .source-button__label,
-  .theme-toggle [data-theme-label],
-  .floating-menu__label {
+  :is(.source-button__label, .floating-menu__label, [data-theme-label], .control-label) {
     text-box: trim-both cap alphabetic;
     padding-block: calc((1lh - 1cap) / 2);
   }
+}
+
+/* Move the label, its counter and the first-line icon as a single unit. */
+:is(.source-button__label, .floating-menu__label, [data-theme-label], .control-label,
+    .control-label + svg, .control-label + [aria-hidden="true"]),
+summary:has(> .control-label)::after {
+  transform: translateY(var(--control-label-offset));
+  transform: translateY(round(nearest, var(--control-label-offset), .5px));
+}
+
+/* One baseline for harpoons embedded in a line, including a wrapped price. */
+.control-label svg[viewBox="0 0 32 18"] {
+  display: inline-block;
+  margin-inline-start: .55rem;
+  vertical-align: calc(-1 * var(--harpoon-baseline-drop));
 }
 
 .source-button--primary,
@@ -725,7 +746,7 @@ button > .harpoon-mark:only-child > use {
 }
 
 .source-hero__journal {
-  --journal-control-size: 2.75rem;
+  --journal-control-size: var(--button-height);
   --journal-icon-size: var(--harpoon-control-size);
   --journal-focus-duration: 280ms;
   --journal-focus-blur: 0.45rem;
@@ -887,8 +908,6 @@ button > .harpoon-mark:only-child > use {
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
-  align-content: center;
-  align-items: first baseline;
 }
 
 [data-hero-journal-previous] svg {
@@ -2683,10 +2702,7 @@ button > .harpoon-mark:only-child > use {
   top: var(--masthead-top-inset);
   right: var(--content-edge);
   left: auto;
-  display: flex;
   height: var(--masthead-control-size);
-  align-items: center;
-  justify-content: center;
   gap: 0.65rem;
   transform: none;
   border: 1px solid var(--jelly-glass-border);
@@ -3302,11 +3318,10 @@ a.site-menu__brand {
 .reset-button {
   flex: 0 1 auto;
   justify-self: start;
-  min-width: 2.75rem;
-  min-height: 2.75rem;
+  min-width: var(--button-height);
   padding: 0.6rem 0.25rem;
   border: 0;
-  border-bottom: 1px solid transparent;
+  border-block: 1px solid transparent;
   background: transparent;
   cursor: pointer;
   font-size: var(--text-catalog);
@@ -3314,7 +3329,6 @@ a.site-menu__brand {
     border-color 180ms ease-out,
     color 180ms ease-out,
     transform 180ms var(--ease);
-  text-align: left;
   white-space: normal;
 }
 
@@ -3603,13 +3617,9 @@ a.site-menu__brand {
 
 .catalog-product-order summary {
   width: fit-content;
-  min-height: 2.75rem;
-  display: block;
-  align-content: center;
   padding: 0.4rem 0.15rem;
   color: var(--text-link);
   font-weight: 600;
-  cursor: pointer;
   list-style: none;
   text-decoration: underline;
   text-underline-offset: 0.2em;
@@ -3626,7 +3636,6 @@ a.site-menu__brand {
   margin-inline-start: .35em;
   font-weight: 400;
   line-height: 1;
-  transform: translateY(.05em);
 }
 .catalog-product-order[open] summary::after { content: "−"; }
 .catalog-product-order summary:hover {
@@ -5031,10 +5040,6 @@ a.site-menu__brand {
   min-height: 2.75rem;
 }
 .sea-motion-toggle {
-  display: inline-flex;
-  min-height: 2.75rem;
-  align-items: center;
-  justify-content: center;
   padding: .5rem 0;
   border: 0;
   border-radius: 0;
@@ -5608,10 +5613,9 @@ a.site-menu__brand {
   .afisha__caption-size { visibility: hidden; pointer-events: none; user-select: none; }
   .afisha__name, .afisha__caption-size > :first-child { font: italic 400 1.05rem/1.25 var(--serif); }
   .afisha__price, .afisha__caption-size > :last-child { font: 400 .75rem/1.4 var(--sans); }
-  .afisha__change { display: flex; align-items: baseline; gap: .65rem; min-height: 44px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; line-height: 1.75; }
-  .afisha__change[hidden] { display: none; }
+  .afisha__change { gap: .65rem; padding-inline: 0; border: 0; background: transparent; color: inherit; font: inherit; line-height: 1.75; }
   .afisha__status { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .afisha__change-position { display: inline-flex; flex: none; align-items: baseline; gap: .65rem; }
+  .afisha__change-position { display: inline-flex; flex: none; align-items: center; gap: .65rem; }
   .afisha__count { font-variant-numeric: tabular-nums; }
   .afisha__change svg { width: var(--harpoon-control-size); }
   .afisha__actions { display: grid; gap: .2rem; }
@@ -5619,7 +5623,7 @@ a.site-menu__brand {
   .afisha__actions a > span { min-width: 0; }
   .afisha__catalog { padding: .6rem 0; font: 400 clamp(1.65rem, 1.15rem + 2vw, 2rem)/1.15 var(--serif); }
   .afisha__order { grid-column: 1 / -1; min-width: 0; font: 500 .9rem/1.4 var(--sans); }
-  .afisha__order summary { display: flex; align-items: center; gap: .5rem; min-height: 44px; padding-block: .3rem; list-style: none; cursor: pointer; }
+  .afisha__order summary { display: flex; gap: .5rem; padding-block: .3rem; list-style: none; }
   .afisha__order-label-wrap { display: grid; min-width: 0; }
   .afisha__order-label, .afisha__order-label-size { display: block; grid-area: 1 / 1; min-width: 0; }
   .afisha__order-label-size { visibility: hidden; pointer-events: none; user-select: none; }
@@ -5692,22 +5696,27 @@ a.site-menu__brand {
 .catalog-product-add { border: 1px solid var(--muted); border-radius: 999px; background: transparent; color: var(--ink); font: 400 var(--text-interface) / 1.3 var(--sans); cursor: pointer; }
 .catalog-product-add[data-selected="true"] { border-color: var(--ink); }
 .catalog-product-add:hover { border-color: var(--ink); }
-.catalog-product-remove { min-height: 44px; border: 0; padding: .5rem 0; background: none; color: var(--text-link); font: 400 var(--text-interface) / 1.3 var(--sans); cursor: pointer; }
+.catalog-product-remove { border: 0; padding: .5rem 0; background: none; color: var(--text-link); font: 400 var(--text-interface) / 1.3 var(--sans); cursor: pointer; }
 .catalog-product-added { color: var(--muted); font-size: var(--text-meta); }
 .catalog-product-actions + .catalog-product-order { margin-top: 0; }
 .catalog-product-actions + .catalog-product-order summary { color: var(--muted); font-weight: 400; text-decoration: none; }
 .catalog-product-actions + .catalog-product-order summary:hover { color: var(--ink); }
-.catalog-order-shortcut { position: fixed; left: 50%; bottom: calc(1rem + env(safe-area-inset-bottom)); z-index: 60; display: inline-flex; flex-wrap: wrap; align-items: center; gap: min(.75rem, 12px); width: max-content; max-width: calc(100% - 32px); border: 1px solid var(--jelly-glass-border); border-radius: 3rem; background: var(--jelly-glass-surface); box-shadow: var(--jelly-glass-shadow); backdrop-filter: var(--jelly-glass-filter); -webkit-backdrop-filter: var(--jelly-glass-filter); transform: translateX(-50%); color: var(--ink); font-size: var(--text-interface); line-height: 1.25; text-decoration: none; }
-.catalog-order-shortcut__label { min-width: 0; max-width: 100%; flex: 1 1 auto; font-weight: 500; text-wrap: balance; }
-.catalog-order-shortcut__target { display: inline-flex; flex: none; align-items: center; gap: min(.75rem, 12px); margin-inline-start: auto; }
+/* Native smooth focus scrolling in WebKit can outlive the next Tab or
+   order activation. Let keyboard focus settle before measuring clearance. */
+:root[data-input-modality="keyboard"]:has(.catalog-order-shortcut:not([hidden])) {
+  scroll-behavior: auto;
+}
+.catalog-order-shortcut { position: fixed; left: 50%; bottom: calc(1rem + env(safe-area-inset-bottom)); z-index: 60; flex-wrap: wrap; gap: min(.75rem, 12px); width: max-content; max-width: calc(100% - 32px); border: 1px solid var(--jelly-glass-border); border-radius: 3rem; background: var(--jelly-glass-surface); box-shadow: var(--jelly-glass-shadow); backdrop-filter: var(--jelly-glass-filter); -webkit-backdrop-filter: var(--jelly-glass-filter); transform: translateX(-50%); color: var(--ink); font-size: var(--text-interface); line-height: 1.25; text-decoration: none; }
+.catalog-order-shortcut__label { max-width: 100%; font-weight: 500; text-wrap: balance; }
+.catalog-order-shortcut__target { display: inline-flex; flex: none; align-items: center; gap: min(.75rem, 12px); }
 .catalog-order-shortcut__count { display: inline-grid; place-items: center; flex: none; min-width: 1.75rem; min-height: 1.75rem; padding: .2rem .4rem; border-radius: 2rem; background: var(--ink); color: var(--paper); font-size: .875em; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
 .catalog-order-shortcut svg { width: var(--harpoon-control-size); fill: currentColor; }
 .catalog-order-list { list-style: none; margin: 1rem 0; padding: 0; text-align: left; }
 .catalog-order-list li { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: .6rem; padding: 1rem 0; }
-.catalog-order-item__header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: .5rem 1rem; }
+.catalog-order-item__header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: first baseline; gap: .5rem 1rem; }
 .catalog-order-item__product strong, .catalog-order-item__product > span { display: block; }
 .catalog-order-item__product > span { color: var(--muted); font-size: var(--text-interface); }
-.catalog-order-list button { min-width: 44px; min-height: 44px; margin-top: -.35rem; padding: .35rem 0 .35rem .5rem; border: 0; background: none; color: var(--text-link); font: inherit; font-size: var(--text-interface); cursor: pointer; }
+.catalog-order-list button { min-width: var(--button-height); padding: .35rem 0; border: 0; background: none; color: var(--text-link); font: inherit; font-size: var(--text-interface); cursor: pointer; }
 .catalog-order-list-note { color: var(--muted); font-size: var(--text-interface); }
 .catalog-order-postscript { display: grid; gap: .6rem; max-width: 54ch; margin-top: 1.25rem; font-size: var(--text-interface); line-height: 1.5; }
 .catalog-order-postscript > p, .catalog-order-postscript .catalog-order-delivery { margin: 0; }
@@ -5725,7 +5734,7 @@ a.site-menu__brand {
 .catalog-order-actions .source-button__label { overflow-wrap: anywhere; }
 .catalog-order-next { max-width: 35ch; font-size: var(--text-interface); line-height: 1.6; }
 .catalog-order-next[hidden] { display: none; }
-.catalog-order-copy-button { order: 3; justify-self: start; min-height: 44px; padding: .5rem 0; border: 0; background: none; color: var(--text-link); font: inherit; font-size: var(--text-interface); cursor: pointer; }
+.catalog-order-copy-button { order: 3; justify-self: start; padding: .5rem 0; border: 0; background: none; color: var(--text-link); font: inherit; font-size: var(--text-interface); cursor: pointer; }
 .catalog-order-copy-status { order: 4; }
 .catalog-order-manual-copy { order: 5; }
 .catalog-order-actions [data-order-copy-button][hidden], .catalog-order-manual-copy[hidden], .catalog-order-copy-status:empty { display: none; }
@@ -5962,36 +5971,12 @@ a.site-menu__brand {
   }
   [data-desktop-editorial] .source-hero__actions { gap: .75rem 1.75rem; }
   .source-hero__journal-link {
-    display: inline-grid;
-    grid-auto-flow: column;
-    grid-template-columns: minmax(0, auto);
-    align-content: center;
-    min-height: 2.75rem;
-    align-items: first baseline;
     gap: .65rem;
     color: var(--on-image);
     font: 400 var(--text-body)/1.4 var(--sans);
     text-decoration: underline;
-    text-underline-offset: .2em;
-  }
-  /* Centre the visible lettering, including its lower strokes. Keep the
-     touch targets fixed while the journal label and harpoon move together. */
-  .source-hero__journal-link:where(.source-hero__actions > a) {
     text-decoration-thickness: 1px;
-    display: inline-flex;
-    padding-block: max(0px, calc((var(--button-height) - 1lh) / 2));
-  }
-  .source-hero__journal-link:where(.source-hero__actions > a) > span,
-  .source-hero__journal-link:where(.source-hero__actions > a) > svg {
-    transform: translateY(calc(-1 * var(--control-label-offset)));
-  }
-  @supports (text-box: trim-both cap alphabetic) and (padding-block: calc((1lh - 1cap) / 2)) {
-    .source-hero__journal-link:where(.source-hero__actions > a) > span {
-      display: block;
-      min-width: 0;
-      text-box: trim-both cap alphabetic;
-      padding-block: calc((1lh - 1cap) / 2);
-    }
+    text-underline-offset: .2em;
   }
   [data-desktop-editorial] .source-hero__journal {
     height: auto;
@@ -6068,17 +6053,14 @@ a.site-menu__brand {
   }
   .hero-journal-products > .hero-journal-product[hidden] { display: flex; visibility: hidden; }
   .hero-journal-product__toggle {
-    display: block;
     max-width: 100%;
     margin-left: 0;
-    padding: 0;
+    padding-inline: 0;
     border: 0;
     background: transparent;
     cursor: pointer;
-    text-align: left;
   }
   .hero-journal-product__amount { white-space: nowrap; }
-  .hero-journal-product__toggle svg { display: inline-block; margin-left: .55rem; top: 0; vertical-align: calc(-1 * var(--harpoon-baseline-drop)); }
   .hero-journal-product__toggle:focus-visible { text-decoration-thickness: .12em; }
   @media (hover: hover) and (pointer: fine) {
     .hero-journal-product__toggle:hover { text-decoration-thickness: .12em; }

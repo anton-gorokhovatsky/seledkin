@@ -306,9 +306,9 @@ export function renderMobileHero(list = mobileHomeEntries) {
 ${prints}
               </a>
               <figcaption>
-                <div class="afisha__caption"><span class="afisha__caption-current"><span class="afisha__name">${text(first.name)}</span><span class="afisha__price">${escape(catalogPrice(first.price))}</span></span>${captionSizes}</div><button class="afisha__change" type="button" hidden><span>Ещё из лавки</span><span class="afisha__change-position" aria-hidden="true"><span class="afisha__count">1/${photos.length}</span>${arrow}</span></button>
+                <div class="afisha__caption"><span class="afisha__caption-current"><span class="afisha__name">${text(first.name)}</span><span class="afisha__price">${escape(catalogPrice(first.price))}</span></span>${captionSizes}</div><button class="afisha__change" type="button" hidden><span class="control-label">Ещё из лавки</span><span class="afisha__change-position" aria-hidden="true"><span class="afisha__count">1/${photos.length}</span>${arrow}</span></button>
                 <details class="afisha__order">
-                  <summary><span class="afisha__order-label-wrap"><span class="afisha__order-label">${text(`Заказать ${photos[0].orderName}`)}</span>${orderSizes}</span></summary>
+                  <summary><span class="afisha__order-label-wrap control-label"><span class="afisha__order-label">${text(`Заказать ${photos[0].orderName}`)}</span>${orderSizes}</span></summary>
                   <div class="afisha__order-channels"><a class="afisha__order-telegram" href="${escape(firstOrder.telegram)}">В Телеграме</a><a class="afisha__order-whatsapp" href="${escape(firstOrder.whatsapp)}">В WhatsApp</a></div>
                 </details>
               </figcaption>
@@ -409,7 +409,7 @@ function renderHeroJournalProduct(entry, index) {
   const orderMarkup = orderLabel.replace(price, `<span class="hero-journal-product__amount">${price}${harpoon}</span>`);
   return `          <div class="hero-journal-products">
             <div class="hero-journal-product" data-hero-journal-product="${entry.id}" data-journal-id="${entry.id}"${index ? ' hidden inert aria-hidden="true"' : ""}>
-              <button class="source-hero__journal-link hero-journal-product__toggle" type="button" popovertarget="${panelId}" aria-label="${text(`Заказать по ${catalogPrice(product.price)}. ${product.name}`)}" aria-expanded="false"><span>${orderMarkup}</span></button>
+              <button class="source-hero__journal-link hero-journal-product__toggle" type="button" popovertarget="${panelId}" aria-label="${text(`Заказать по ${catalogPrice(product.price)}. ${product.name}`)}" aria-expanded="false"><span class="control-label">${orderMarkup}</span></button>
               <div class="hero-journal-product__choices" id="${panelId}" popover="auto" role="group" aria-label="${text(`Заказать ${orderName}`)}">
                 <a class="source-button source-button--primary" href="${escape(links.telegram)}" data-hero-order-telegram><span class="source-button__label">В Телеграме</span></a>
                 <a class="source-button source-button--primary" href="${escape(links.whatsapp)}" data-hero-order-whatsapp><span class="source-button__label">В WhatsApp</span></a>
@@ -711,7 +711,7 @@ export function renderRecipesPage() {
   const featuredIds = new Set(recipeOpening.map(item => item.id));
   const chooser = `<section class="recipe-chooser" aria-labelledby="recipe-chooser-title" data-recipe-chooser hidden>
     <h2 id="recipe-chooser-title">Из чего готовим?</h2>
-    <div class="recipe-ingredients" role="group" aria-label="Выбрать продукт">${recipeIngredients.map(([slug, label]) => `<button type="button" data-ingredient="${slug}" aria-pressed="${slug === "all"}">${label}<span>${slug === "all" ? recipes.length : recipes.filter(recipe => recipe.ingredient === slug).length}</span></button>`).join("")}</div>
+    <div class="recipe-ingredients" role="group" aria-label="Выбрать продукт">${recipeIngredients.map(([slug, label]) => `<button type="button" data-ingredient="${slug}" aria-pressed="${slug === "all"}"><span class="control-label">${label}</span><span>${slug === "all" ? recipes.length : recipes.filter(recipe => recipe.ingredient === slug).length}</span></button>`).join("")}</div>
     <p class="recipe-filter-status" role="status" aria-live="polite" data-recipe-filter-status>${countNoun(recipes.filter(recipe => recipe.kind === "recipe").length, ["рецепт", "рецепта", "рецептов"])} и ${countNoun(recipes.filter(recipe => recipe.kind === "advice").length, ["совет", "совета", "советов"])}</p>
   </section>`;
 

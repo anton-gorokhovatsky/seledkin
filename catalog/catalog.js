@@ -139,7 +139,7 @@ function render(animate = false) {
   allCategories.hidden = !categoryRestricted;
   orderList.setSearchState({ needsHelp: visibleCount === 0 });
   reset.hidden = activeCategory === "all" && query === "";
-  reset.textContent = activeProduct ? "Весь каталог" : "Сбросить поиск";
+  reset.querySelector(".control-label").textContent = activeProduct ? "Весь каталог" : "Сбросить поиск";
   filters.querySelectorAll("button").forEach((button) => {
     button.setAttribute("aria-pressed", String(button.dataset.category === activeCategory));
   });
