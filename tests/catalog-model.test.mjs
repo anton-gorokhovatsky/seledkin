@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { catalogPrice, matchesSearch, orderLinks, orderText, orderUnit, orderAmount, productHref, positionCount, productKey, legacyProductKey, restoreOrderKeys, productNotes, productDescription, productSearchText, groupCatalogProducts, catalogPositionCount, packageLabel } from "../assets/catalog-model.js";
 import { catalog } from "../assets/catalog-data.js";
 
@@ -74,7 +73,7 @@ test("search keeps partial words and combines terms without mixing different pro
   assert.equal(matchesSearch("Лосось слабосоленый", "форель"), false);
 });
 
-test("both order channels carry the exact product and package, without sending it", () => {
+test("@prices both order channels carry the exact product and package, without sending it", () => {
   for (const category of catalog) for (const product of category.items) {
     const links = orderLinks(product);
     const telegram = new URL(links.telegram);
@@ -117,11 +116,6 @@ test("a moved product keeps saved orders and does not inherit unrelated preparat
   assert.ok(catalog.find(category => category.slug === "seafood").items.some(product => product.id === "other-025"));
   assert.ok(catalog.find(category => category.slug === "grocery").items.some(product => product.name === "Рис"));
   assert.ok(catalog.find(category => category.slug === "accessories").items.every(product => product.quantityUnit === "piece"));
-});
-
-test("checked-in HTML catalog is generated from current prices", () => {
-  const result = spawnSync(process.execPath, ["scripts/build-catalog.mjs", "--check"], { encoding: "utf8" });
-  assert.equal(result.status, 0, result.stderr);
 });
 
 test("an order list preserves distinct packages and uses current prices", () => {

@@ -1,8 +1,8 @@
+import { currentPrice, linkedPrice } from "./helpers/catalog.mjs";
 import { editorialPath, recipeForEntry } from "../scripts/recipe-content.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
 import { entries, journalEntries, homeJournalEntries, mobileHomeEntries, selectHomeEntries, resolveHomeProduct, renderMobileHero, renderJournal, renderMenu, renderFooter, renderTheme, renderJournalPage } from "../scripts/site-content.mjs";
 import { checkHomePreviews } from "../scripts/check-editorial-release.mjs";
 import { isSocialTagRow } from "./helpers/editorial-prose.mjs";
@@ -68,9 +68,7 @@ test("a photographed product leaves other products mentioned in its article elig
   assert.deepEqual(desktop.map(entry => entry.id), [709, 706, 700]);
 });
 
-test("committed shared regions are current and building twice is unnecessary", () => {
-  // The check regenerates every shared region in memory and compares exact bytes.
-  execFileSync(process.execPath, ["scripts/build-site.mjs", "--check"]);
+test("asset links leave versioning to the publication step", () => {
   for (const path of ["index.html", "catalog/index.html", "about/index.html", "journal/index.html", "404.html", ...entries.map(entry => `${editorialPath(entry.id)}index.html`)]) {
     assert.match(readFileSync(new URL(`../${path}`, import.meta.url), "utf8"), /href="(?:\.\.\/)*assets\/styles\.css"/,
       "asset versions are assigned to the publication rather than edited by hand");
@@ -117,7 +115,7 @@ test("shared navigation keeps page-specific routes and the same contact informat
   assert.ok(!renderTheme("catalog").includes("posterPreload"));
 });
 
-test("every story is shareable and preserves author text outside approved old contact tails and social tag rows", () => {
+test("@prices every story is shareable and preserves author text outside approved old contact tails and social tag rows", () => {
   for (const entry of entries) {
     const page = renderJournalPage(entry);
     assert.ok(page.includes(`rel="canonical" href="https://ks.fish/${editorialPath(entry.id)}"`));
@@ -127,8 +125,10 @@ test("every story is shareable and preserves author text outside approved old co
     if ([681, 700].includes(entry.id)) {
       const archivedPrice = '<span class="journal-historical-price">Банка 250 г стоит 4 990 ₽.</span>';
       assert.ok(entry.body.includes(archivedPrice));
-      assert.ok(!page.includes("4 990"));
-      assert.ok(page.includes("5 990 ₽ за 250 г"));
+      const id = entry.id === 681 ? "coho-roe-2026" : "trout-roe";
+      const body = page.match(/<div class="ship-log-entry__body">([\s\S]*?)<\/div>/)?.[1];
+      assert.ok(body && !body.includes("4 990"), `Archived amount visible in ${entry.id}`);
+      assert.equal(linkedPrice(page, id), currentPrice(id));
       assert.ok(page.includes(`href="https://t.me/kapitanseledkin/${entry.id}"`));
       displayedBody = entry.body.replace(archivedPrice + " ", "").replace(" " + archivedPrice, "");
     }

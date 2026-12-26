@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { browserPlan } from "./browser-plan.mjs";
 import { publishedBase } from "./published-base.mjs";
-import { readReleaseChanges, releasePlan, scopedBrowserTags } from "./release-scope.mjs";
+import { pushedPaths, readReleaseChanges, releasePlan, scopedBrowserTags } from "./release-scope.mjs";
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 
@@ -26,9 +26,10 @@ export async function preview(head, guard) {
     catch { git("fetch", "--no-tags", "--depth=1", "origin", base); }
   }
   const changes = readReleaseChanges(base, head);
-  const plan = releasePlan(changes);
+  const plan = releasePlan(changes, "auto", pushedPaths(head) ?? undefined);
   console.log(`Pages ${base || "неизвестно"} → ${head}`);
-  console.log(`scope=${plan.scope}  ${plan.code_checks_required ? "pnpm lint + pnpm test" : "редакционные проверки"}  publish_required=${plan.publish_required}`);
+  console.log(`scope=${plan.scope}  ${plan.code_checks_required ? "pnpm lint" : "редакционные проверки"}  publish_required=${plan.publish_required}`);
+  console.log(`node_suite=${plan.node_suite}${plan.node_suite === "prices" ? "  (11 тестов)" : ""}`);
   if (plan.scope === "full") {
     if (!changes) console.log("Недоступно сравнение с последней публикацией.");
     else {

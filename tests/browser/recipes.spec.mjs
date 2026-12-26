@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { currentPrice } from "../helpers/catalog.mjs";
 import { catalog } from "../../assets/catalog-data.js";
 import { catalogPrice } from "../../assets/catalog-model.js";
 
@@ -116,7 +117,7 @@ test("a buyer finds all recipes below the home preview, cooks Oleg's mussel wrap
     await page.locator(".recipe-current").getByRole("link", { name: "Ростки бамбука", exact: true }).press("Enter");
     await expect(page.locator(".catalog-product:visible")).toHaveCount(1);
     await expect(page.locator(".catalog-product:visible")).toHaveAttribute("data-product-id", "other-013");
-    await expect(page.locator(".catalog-product:visible strong")).toHaveText("190 ₽ за 540 г");
+    await expect(page.locator(".catalog-product:visible strong")).toHaveText(currentPrice("other-013"));
   }
 });
 import { createRequire } from "node:module";
@@ -218,7 +219,7 @@ test("a buyer can cook the right shrimp variant and return to its current price 
   await page.locator(".recipe-current").getByRole("link", { name: "Креветка патагонская", exact: true }).click();
   await expect(page.locator(".catalog-product:visible")).toHaveCount(1);
   await expect(page.locator(".catalog-product:visible")).toContainText("Глубоководная, очищенная");
-  await expect(page.locator(".catalog-product:visible strong")).toHaveText("2 900 ₽/кг");
+  await expect(page.locator(".catalog-product:visible strong")).toHaveText(currentPrice("seafood-014"));
 });
 
 test("desktop category photographs respond to pointer and keyboard while a touch opens the catalog directly @assortment-photo", async ({ page, browser, baseURL }, testInfo) => {

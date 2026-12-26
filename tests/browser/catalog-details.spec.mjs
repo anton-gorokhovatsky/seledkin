@@ -1,18 +1,18 @@
 import { test, expect } from "@playwright/test";
-import { categorySize } from "../helpers/catalog.mjs";
+import { categorySize, currentPrice } from "../helpers/catalog.mjs";
 
 test("the owner price list keeps new packages exact and unpriced products out of the catalog @catalog", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("catalog/?category=caviar&audit=owner-prices");
   const roe = page.locator("#product-pink-salmon-roe-125");
-  await expect(roe.locator("strong")).toHaveText("2 500 ₽ за 125 г");
-  await expect(page.locator("#product-pike-roe-112 strong")).toHaveText("1 800 ₽ за 112 г");
+  await expect(roe.locator("strong")).toHaveText(currentPrice("pink-salmon-roe-125"));
+  await expect(page.locator("#product-pike-roe-112 strong")).toHaveText(currentPrice("pike-roe-112"));
   await expect(page.locator("#product-caviar-008, #product-caviar-009, #product-frozen-fish-008")).toHaveCount(0);
   await roe.locator("summary").click();
   for (const link of await roe.locator('.catalog-product-order__channels a:not([href^="tel:"])').all()) {
     const draft = new URL(await link.getAttribute("href")).searchParams.get("text");
     expect(draft).toContain("Икра горбуши");
-    expect(draft).toContain("2 500 ₽ за 125 г");
+    expect(draft).toContain(currentPrice("pink-salmon-roe-125"));
     expect(draft).not.toContain("140");
   }
   await roe.locator("summary").click();
@@ -97,6 +97,6 @@ test("product facts remain legible beside prices and advice through catalog refl
   await expect(list.getByRole("textbox", { name: /Вес.*Филе трески/ })).toBeVisible();
   const draft = new URL(await list.getByRole("link", { name: "Открыть список в WhatsApp" }).getAttribute("href")).searchParams.get("text");
   expect(draft).toContain("Филе трески");
-  expect(draft).toContain("2 490 ₽/кг");
+  expect(draft).toContain(currentPrice("fillet-001"));
   expect(draft).not.toContain("ккал");
 });

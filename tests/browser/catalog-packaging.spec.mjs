@@ -1,12 +1,12 @@
 import { test, expect } from "@playwright/test";
-import { catalogVisibleSize } from "../helpers/catalog.mjs";
+import { catalogVisibleSize, currentPrice } from "../helpers/catalog.mjs";
 
 const familySelector = '[data-product-family="black-caviar"]';
 const packages = [
-  ["caviar-001", "50 г", "6 000 ₽ за 50 г"],
-  ["caviar-002", "125 г", "15 000 ₽ за 125 г"],
-  ["caviar-003", "250 г", "30 000 ₽ за 250 г"],
-  ["caviar-004", "500 г", "60 000 ₽ за 500 г"],
+  ["caviar-001", "50 г", currentPrice("caviar-001")],
+  ["caviar-002", "125 г", currentPrice("caviar-002")],
+  ["caviar-003", "250 г", currentPrice("caviar-003")],
+  ["caviar-004", "500 г", currentPrice("caviar-004")],
 ];
 
 test("one product offers exact packages, matching messages and keyboard selection @catalog", async ({ page }) => {
@@ -122,7 +122,7 @@ test("package controls reflow with their product, normal and enlarged text @cata
   await page.goto("catalog/?category=canned&audit=crab-packages");
   const crab = page.locator('[data-product-family="premium-crab"]');
   const heights = [];
-  for (const [id, price] of [["seafood-004", "2 800 ₽ за 220 г"], ["seafood-005", "5 900 ₽ за 370 г"], ["premium-crab-630", "9 350 ₽ за 630 г"]]) {
+  for (const [id, price] of [["seafood-004", currentPrice("seafood-004")], ["seafood-005", currentPrice("seafood-005")], ["premium-crab-630", currentPrice("premium-crab-630")]]) {
     await crab.locator(`label[for="package-${id}"]`).click();
     await expect(crab.locator(".catalog-product:visible strong")).toHaveText(price);
     heights.push((await crab.boundingBox()).height);

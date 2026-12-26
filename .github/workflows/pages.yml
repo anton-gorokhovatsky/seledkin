@@ -69,8 +69,11 @@ jobs:
         run: pnpm run lint
 
       - name: Test
-        if: steps.scope.outputs.code_checks_required == 'true'
-        run: pnpm run test
+        if: steps.scope.outputs.node_suite != 'none'
+        env:
+          NODE_SUITE: ${{ steps.scope.outputs.node_suite }}
+          PRICE_IDS: ${{ steps.scope.outputs.price_ids }}
+        run: node scripts/test-after-lint.mjs
 
       - name: Verify only the selected editorial material
         if: contains(fromJSON('["editorial","editorial-check"]'), steps.scope.outputs.scope)
@@ -78,9 +81,11 @@ jobs:
           EDITORIAL_IDS: ${{ steps.scope.outputs.editorial_ids }}
           EDITORIAL_BASE: ${{ steps.scope.outputs.base_sha }}
         run: |
-          node scripts/build-site.mjs --check
-          node scripts/build-catalog.mjs --check
-          node scripts/build-media.mjs --check
+          if [ "${{ steps.scope.outputs.code_checks_required }}" != "true" ]; then
+            node scripts/build-site.mjs --check
+            node scripts/build-catalog.mjs --check
+            node scripts/build-media.mjs --check
+          fi
           node scripts/check-editorial-release.mjs "$EDITORIAL_BASE"
 
       - name: Test editorial release boundaries during rehearsal

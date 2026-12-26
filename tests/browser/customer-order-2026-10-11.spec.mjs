@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { currentPrice } from "../helpers/catalog.mjs";
 
 test("retired packages cannot change a saved order and loose products accept weight at a portion price @catalog", async ({ page }) => {
   await page.addInitScript(() => {
@@ -18,7 +19,7 @@ test("retired packages cannot change a saved order and loose products accept wei
   await expect(weight).toHaveValue("0,1");
   const draft = new URL(await list.getByRole("link", { name: "Открыть список в WhatsApp" }).getAttribute("href")).searchParams.get("text");
   expect(draft).toContain("Вес: 0,1 кг");
-  expect(draft).toContain("1 500 ₽ за 100 г");
+  expect(draft).toContain(currentPrice("anchovy-fillet-in-oil"));
   expect(draft).not.toContain("Перец халапеньо");
   expect(draft).not.toContain("Количество:");
 });

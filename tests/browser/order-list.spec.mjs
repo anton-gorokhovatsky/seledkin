@@ -1,4 +1,4 @@
-import { catalogVisibleSize } from "../helpers/catalog.mjs";
+import { catalogVisibleSize, currentPrice } from "../helpers/catalog.mjs";
 import { test, expect } from "@playwright/test";
 import { createRequire } from "node:module";
 import { stubStoreMap } from "./map-fixture.mjs";
@@ -227,13 +227,13 @@ test("a buyer builds one order with distinct packages, filters, persistence and 
     await list.focus();
   }
   await expect(list).toBeFocused();
-  await expect(list.getByRole("list")).toContainText("6 000 ₽ за 50 г");
-  await expect(list.getByRole("list")).toContainText("15 000 ₽ за 125 г");
+  await expect(list.getByRole("list")).toContainText(currentPrice("caviar-001"));
+  await expect(list.getByRole("list")).toContainText(currentPrice("caviar-002"));
   const telegram = new URL(await list.getByRole("link", { name: "Скопировать и открыть Телеграм" }).getAttribute("href"));
   const whatsapp = new URL(await list.getByRole("link", { name: "Открыть список в WhatsApp" }).getAttribute("href"));
   expect(telegram.searchParams.get("text")).toBe(whatsapp.searchParams.get("text"));
-  expect(telegram.searchParams.get("text")).toContain("6 000 ₽ за 50 г");
-  expect(telegram.searchParams.get("text")).toContain("15 000 ₽ за 125 г");
+  expect(telegram.searchParams.get("text")).toContain(currentPrice("caviar-001"));
+  expect(telegram.searchParams.get("text")).toContain(currentPrice("caviar-002"));
   expect(telegram.searchParams.get("text")).toContain("Количество: 2 шт.");
   await expect(list.locator("[data-order-note]")).toContainText("Список сохранён в этом браузере");
   await page.evaluate(() => document.documentElement.dataset.theme = "light");
@@ -349,8 +349,8 @@ test("an existing saved order migrates to current product IDs @catalog", async (
   // the optional shortcut, which hides when the order region intersects view.
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("seledkin-order-list")))).toEqual(["caviar-001", "caviar-002"]);
   await expect(list.locator("li")).toHaveCount(2);
-  await expect(list.getByRole("list")).toContainText("6 000 ₽ за 50 г");
-  await expect(list.getByRole("list")).toContainText("15 000 ₽ за 125 г");
+  await expect(list.getByRole("list")).toContainText(currentPrice("caviar-001"));
+  await expect(list.getByRole("list")).toContainText(currentPrice("caviar-002"));
   await page.locator("#product-caviar-001 [data-order-add]").press("Enter");
   await expect(list).toBeFocused();
   await expect(list.getByRole("heading", { name: "Список заказа" })).toBeInViewport();
@@ -435,7 +435,7 @@ test("a desktop single-product request copies its package before opening Telegra
   await telegram.click();
   await expect(page).toHaveURL(/^https:\/\/t\.me\/\+79166751452/);
   expect(copied).toBe(expected);
-  expect(copied).toContain("6 000 ₽ за 50 г");
+  expect(copied).toContain(currentPrice("caviar-001"));
 });
 
 test("a denied single-product copy retains the full selectable request @catalog", async ({ page }, testInfo) => {
@@ -463,7 +463,7 @@ test("a homepage price opens its exact package and keeps normal catalog navigati
   await page.goto("?audit=order-list");
   await page.locator(".price-preview").getByRole("link", { name: "Чёрная икра" }).click();
   await expect(page.locator(".catalog-product:visible")).toHaveCount(1);
-  await expect(page.locator("#product-caviar-001")).toContainText("6 000 ₽ за 50 г");
+  await expect(page.locator("#product-caviar-001")).toContainText(currentPrice("caviar-001"));
   await expect(page.locator('[data-product-family="black-caviar"]')).toBeFocused();
   // Anchor scrolling in WebKit can move the pointer target between press and
   // release. This history scenario uses the keyboard; reset clicks are covered

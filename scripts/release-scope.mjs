@@ -11,7 +11,8 @@ const tooling = /^(?:(?:tests|scripts|templates|content|docs|\.github)\/|playwri
 const releaseScopeFile = "scripts/release-scope.mjs";
 const staticCheckFile = "scripts/check-static.mjs";
 const pagesWorkflowFile = ".github/workflows/pages.yml";
-const releaseCodeFiles = new Set([releaseScopeFile, pagesWorkflowFile, "scripts/browser-plan.mjs", "scripts/preview-release.mjs"]);
+const releaseCodeFiles = new Set([releaseScopeFile, pagesWorkflowFile, "scripts/browser-plan.mjs", "scripts/preview-release.mjs",
+  "scripts/confirmed-prices.mjs", "scripts/test-after-lint.mjs", "content/prices/confirmed.json"]);
 const workflowFile = /^\.github\/workflows\/[^/]+\.ya?ml$/;
 // The December media audit verified that these former-layout pictures have no
 // consumers. Only their complete removal and exact checklist update can
@@ -26,10 +27,23 @@ const retiredPhotos = new Set([
   "assets/salmon-fillet.jpg",
 ]);
 
+// Retire this migration after the new workflow reaches the published Pages baseline.
+// Recognize only the exact replacement of the Node step and the guard
+// against verifying the same generated pages twice in a mixed editorial run.
+function beforePriceChecks(yaml) {
+  return yaml.replace("      - name: Test\n        if: steps.scope.outputs.node_suite != 'none'\n        env:\n          NODE_SUITE: ${{ steps.scope.outputs.node_suite }}\n          PRICE_IDS: ${{ steps.scope.outputs.price_ids }}\n        run: node scripts/test-after-lint.mjs", "      - name: Test\n        if: steps.scope.outputs.code_checks_required == 'true'\n        run: pnpm run test")
+    .replace("          if [ \"${{ steps.scope.outputs.code_checks_required }}\" != \"true\" ]; then\n            node scripts/build-site.mjs --check\n            node scripts/build-catalog.mjs --check\n            node scripts/build-media.mjs --check\n          fi", "          node scripts/build-site.mjs --check\n          node scripts/build-catalog.mjs --check\n          node scripts/build-media.mjs --check");
+}
+
 function isReleaseMaintenance({ path, before, after }) {
   if (path !== pagesWorkflowFile && releaseCodeFiles.has(path)) return true;
   if (path !== pagesWorkflowFile) {
     return workflowFile.test(path) && before != null && after === null;
+  }
+  if (typeof before === "string" && typeof after === "string") {
+    before = beforePriceChecks(before);
+    after = beforePriceChecks(after);
+    if (before === after) return true;
   }
   // A release-only change remains in the Pages diff until the next post.
   // Limit this migration to the existing build and Chrome gate. Do not
@@ -660,7 +674,39 @@ export function selectReleaseChecks(changes, requested = "auto") {
 
 export const shouldPublish = (scope, requested = "auto") => !["editorial", "browser-check"].includes(requested) && !["none", "editorial-check", "browser-check"].includes(scope);
 
-export function releasePlan(changes, requested = "auto") {
+// Code or test changes in this push require the full Node suite. Maintenance
+// that was already checked can remain in the Pages diff until the next release.
+// Always classify the public files against the entire published baseline.
+export function pushedPaths(head = "HEAD") {
+  try {
+    let base = "origin/main";
+    if (process.env.GITHUB_ACTIONS === "true") {
+      if (process.env.GITHUB_EVENT_NAME !== "push") return null;
+      base = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8")).before;
+      if (!/^[0-9a-f]{40}$/i.test(base) || /^0+$/.test(base)) return null;
+      // A multi-commit push can start before the two commits in the checkout.
+      try { execFileSync("git", ["cat-file", "-e", `${base}^{commit}`], { stdio: "ignore" }); }
+      catch { execFileSync("git", ["fetch", "--no-tags", "--depth=1", "origin", base], { stdio: "ignore" }); }
+    }
+    return execFileSync("git", ["diff", "--name-only", "-z", base, head],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).split("\0").filter(Boolean);
+  } catch { return null; }
+}
+
+function nodeSuite(scope, grep, codeChecks, changes, paths) {
+  if (!codeChecks) return "none";
+  if (scope === "browser-check") return "prices";
+  if (scope !== "scoped" || !grep.split("|").every(tag => ["@prices", "@hero-actions"].includes(tag))) return "all";
+  const code = path => /^(?:scripts\/|templates\/|tests\/|\.github\/|playwright.*\.mjs$)/.test(path);
+  const prices = grep.split("|").includes("@prices");
+  const extraData = path => path.startsWith("content/") && !(prices
+    && (path === "content/prices/confirmed.json" || /^content\/journal\/\d+\.html$/.test(path)));
+  if (!paths || paths.some(path => code(path) || extraData(path)) || changes.some(change => code(change.path)
+      && !change.path.startsWith("tests/") && !isReleaseMaintenance(change))) return "all";
+  return prices ? "prices" : "none";
+}
+
+export function releasePlan(changes, requested = "auto", paths = changes?.map(change => change.path)) {
   const { scope, grep } = selectReleaseChecks(changes, requested);
   const hasTag = name => grep.split("|").includes(name);
   const pages = scope === "typography" || hasTag("@typography") ? typographyReleasePages(changes) : [];
@@ -669,6 +715,7 @@ export function releasePlan(changes, requested = "auto") {
   const codeChecks = !["editorial", "editorial-check"].includes(scope)
     || changes.some(change => releaseCodeFiles.has(change.path));
   return {
+    node_suite: nodeSuite(scope, grep, codeChecks, changes, paths),
     editorial_ids: ids, scope, code_checks_required: codeChecks, publish_required: shouldPublish(scope, requested),
     browser_required: ["full", "editorial", "editorial-check", "browser-check", "typography", "scoped"].includes(scope),
     browser_grep: scope === "typography" ? "@typography" : grep, typography_pages: pages,
@@ -685,5 +732,6 @@ export function printPlan(plan) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  printPlan(releasePlan(readReleaseChanges(process.argv[2]), process.argv[3]));
+  const changes = readReleaseChanges(process.argv[2]);
+  printPlan(releasePlan(changes, process.argv[3], pushedPaths() ?? undefined));
 }

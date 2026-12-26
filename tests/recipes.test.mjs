@@ -2,6 +2,7 @@ import { editorialPath, recipeForEntry } from "../scripts/recipe-content.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { linkedPrice } from "./helpers/catalog.mjs";
 import { catalog } from "../assets/catalog-data.js";
 import { matchesSearch, productSearchText, catalogPrice } from "../assets/catalog-model.js";
 import { recipes, recipeOpening, recipeContent, resolveProduct, currentSelections, productRecipeLinks, productCatalogHref } from "../scripts/recipe-content.mjs";
@@ -89,7 +90,7 @@ test("selected archive texts retain every author word, source date and original 
   }
 });
 
-test("recipes point to the right product variant and use live catalog prices", () => {
+test("@prices recipes point to the right product variant and use live catalog prices", () => {
   const page = renderRecipesPage();
   assert.equal(recipes.filter(recipe => recipe.kind === "recipe").length, 18);
   assert.equal(recipes.filter(recipe => recipe.kind === "advice").length, 7);
@@ -103,7 +104,7 @@ test("recipes point to the right product variant and use live catalog prices", (
       assert.equal(url.searchParams.get("product"), product.id);
       assert.equal(url.hash, `#product-${product.id}`);
       const story = read(`${editorialPath(recipe.id)}index.html`);
-      assert.ok(story.includes(catalogPrice(product.price)));
+      assert.equal(linkedPrice(story, product.id), catalogPrice(product.price), `Recipe ${recipe.id}: ${product.id}`);
       const context = story.match(/<section class="recipe-current"[\s\S]*?<\/section>/)?.[0];
       assert.ok(context, "A recipe's matching product must have catalog context");
       assert.ok(!context.includes(`href="../../${editorialPath(recipe.id)}"`), "Product context must not loop back to the same recipe");
@@ -129,14 +130,14 @@ test("published stories omit social hashtag rows and preserve the roe guide's pr
   }
 });
 
-test("dinner collections and the fresh caviar price share catalog facts", () => {
+test("@prices dinner collections and the fresh caviar price share catalog facts", () => {
   const page = renderRecipesPage();
   for (const collection of recipeContent.collections) {
     assert.ok(page.includes(`id="${collection.slug}"`));
     for (const selection of currentSelections(collection.products)) assert.ok(page.includes(catalogPrice(resolveProduct(selection).product.price)));
   }
   const trout = catalog.find(category => category.slug === "caviar").items.find(product => product.name === "Икра форели");
-  assert.equal(trout.price, "5990 ₽/0,250 кг");
+  assert.equal(linkedPrice(read("recipes/619/index.html"), trout.id), catalogPrice(trout.price));
   assert.equal(trout.source, "https://t.me/kapitanseledkin/700");
   assert.ok(read("sitemap.xml").includes("https://ks.fish/recipes/"));
   assert.ok(read(".github/workflows/pages.yml").includes("pnpm run package:site"));

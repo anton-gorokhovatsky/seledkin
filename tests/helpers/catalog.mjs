@@ -2,6 +2,14 @@ import { typographText } from "../../assets/typography.js";
 import { catalog } from "../../assets/catalog-data.js";
 import { catalogPrice, positionCount, catalogPositionCount, groupCatalogProducts } from "../../assets/catalog-model.js";
 
+const productsById = new Map(catalog.flatMap(category => category.items).map(product => [product.id, product]));
+export const currentPrice = id => catalogPrice(productsById.get(id).price);
+export function linkedPrice(html, id) {
+  const product = html.match(/<article class="meal-product">[\s\S]*?<\/article>/g)
+    ?.find(card => card.includes(`href="../../catalog/?product=${id}#product-${id}"`));
+  return product?.match(/<strong>([^<]+)<\/strong>/)?.[1];
+}
+
 // Compare the single selected item independently of the message generator.
 // Equal prices or names alone cannot distinguish different products or packs.
 export const expectedOrderItem = product => [

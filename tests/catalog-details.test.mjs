@@ -10,7 +10,7 @@ const details = JSON.parse(read("content/catalog-details.json"));
 const html = read("catalog/index.html");
 const article = id => html.match(new RegExp(`<article[^>]*id="product-${id}"[\\s\\S]*?</article>`))?.[0];
 
-test("curated details retain source rows and bind existing products without replacing their names or prices", () => {
+test("@prices curated details retain source rows and bind existing products without replacing their names or prices", () => {
   const products = catalog.flatMap(category => category.items);
   const ids = new Set(inventory.flatMap(category => category.items.map(product => product.id)));
   assert.equal(new Set(details.products.map(item => item.product)).size, details.products.length);

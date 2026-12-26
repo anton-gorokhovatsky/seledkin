@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { currentPrice } from "./helpers/catalog.mjs";
 import { countNoun, typographPrice, typographText } from "../assets/typography.js";
 
 test("Russian counters keep the correct noun at teen and decade boundaries", () => {
@@ -67,6 +68,6 @@ test("published HTML retains typography even before the page scripts run", async
       assert.match(html, /Позвонить в\u00a0лавку: \+7\u00a0916\u00a0675‑14‑52/);
     }
     if (path === "about/index.html") assert.match(html, /всё „ок“, но\u00a0неправильно/);
-    if (path === "catalog/index.html") assert.match(html, /330\u00a0₽\/450\u00a0мл/);
+    if (path === "catalog/index.html") assert.ok(html.includes(currentPrice("other-023")));
   }
 });

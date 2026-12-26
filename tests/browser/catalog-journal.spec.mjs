@@ -1,4 +1,4 @@
-import { catalogVisibleSize } from "../helpers/catalog.mjs";
+import { catalogVisibleSize, currentPrice } from "../helpers/catalog.mjs";
 import { recipeForEntry } from "../../scripts/recipe-content.mjs";
 import { test, expect } from "@playwright/test";
 import { stubStoreMap } from "./map-fixture.mjs";
@@ -9,7 +9,7 @@ const journal = JSON.parse(readFileSync(new URL("../../content/journal.json", im
 test("a selling journal story leads to its exact current product and order list @catalog @journal", async ({ page }, testInfo) => {
   await page.goto("journal/702/");
   const current = page.getByRole("region", { name: "Из этой записи", exact: true });
-  await expect(current.locator("strong")).toHaveText("3 740 ₽/кг");
+  await expect(current.locator("strong")).toHaveText(currentPrice("prepared-fish-012"));
   const product = current.getByRole("link", { name: "Рулет из брюшков осетра", exact: true });
   await current.scrollIntoViewIfNeeded();
   await product.focus();
@@ -19,14 +19,14 @@ test("a selling journal story leads to its exact current product and order list 
   await expect(page).toHaveURL(/catalog\/\?product=prepared-fish-012#product-prepared-fish-012$/);
   const row = page.locator("#product-prepared-fish-012");
   await expect(row.getByRole("heading")).toBeInViewport();
-  await expect(row.locator("strong")).toHaveText("3 740 ₽/кг");
+  await expect(row.locator("strong")).toHaveText(currentPrice("prepared-fish-012"));
   await expect(row.locator(".catalog-product-facts")).toHaveText("Горячего копчения · Упаковка 250–350 г");
   await row.getByRole("button", { name: /^В список заказа:/ }).press("Enter");
   const list = page.locator("#order-list");
   await expect(list.getByRole("textbox", { name: /Вес.*Рулет из брюшков осетра/ })).toBeVisible();
   const draft = new URL(await list.getByRole("link", { name: "Открыть список в WhatsApp" }).getAttribute("href")).searchParams.get("text");
   expect(draft).toMatch(/Рулет из\s+брюшков осетра/);
-  expect(draft).toContain("3 740 ₽/кг");
+  expect(draft).toContain(currentPrice("prepared-fish-012"));
   await page.goBack();
   await expect(current).toBeVisible();
   for (const [id, target] of [[697, "eel-rillettes"], [698, "caspian-herring"], [711, "caspian-herring"], [715, "pacific-salted-herring"]]) {
@@ -37,17 +37,17 @@ test("a selling journal story leads to its exact current product and order list 
   }
   await page.goto("journal/703/");
   const vendace = page.getByRole("region", { name: "Из этой записи", exact: true });
-  await expect(vendace.locator("strong")).toHaveText("2 500 ₽/кг");
+  await expect(vendace.locator("strong")).toHaveText(currentPrice("smoked-vendace"));
   await vendace.getByRole("link", { name: "Ряпушка холодного копчения", exact: true }).press("Enter");
   await expect(page).toHaveURL(/catalog\/\?product=smoked-vendace#product-smoked-vendace$/);
   const vendaceRow = page.locator("#product-smoked-vendace");
   await expect(vendaceRow.getByRole("heading")).toBeInViewport();
-  await expect(vendaceRow.locator("strong")).toHaveText("2 500 ₽/кг");
+  await expect(vendaceRow.locator("strong")).toHaveText(currentPrice("smoked-vendace"));
   await vendaceRow.getByRole("button", { name: /^В список заказа:/ }).press("Enter");
   for (const name of ["Скопировать и открыть Телеграм", "Открыть список в WhatsApp"]) {
     const draft = new URL(await list.getByRole("link", { name, exact: true }).getAttribute("href")).searchParams.get("text");
     expect(draft).toMatch(/Ряпушка\s+холодного\s+копчения/);
-    expect(draft).toContain("2 500 ₽/кг");
+    expect(draft).toContain(currentPrice("smoked-vendace"));
   }
 });
 
@@ -116,7 +116,7 @@ test("homepage prices continue to the exact package and delivery terms stay besi
   await expect(page.locator(".catalog-product:visible")).toHaveCount(1);
   const product = page.locator(".catalog-product:visible");
   await expect(product).toHaveAttribute("id", "product-caviar-001");
-  await expect(product.locator("strong")).toHaveText("6 000 ₽ за 50 г");
+  await expect(product.locator("strong")).toHaveText(currentPrice("caviar-001"));
   await expect(page.locator(".catalog-order-delivery")).toContainText("Доставка по Москве в пределах МКАД — 490 ₽, без минимальной суммы заказа.");
   await page.getByRole("link", { name: "Условия доставки", exact: true }).click();
   await expect(page).toHaveURL(/\/#delivery$/);

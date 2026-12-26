@@ -1,3 +1,5 @@
+import { linkedPrice } from "./helpers/catalog.mjs";
+import { confirmations, confirmedPrices } from "../scripts/confirmed-prices.mjs";
 import { editorialPath, recipeForEntry, recipes, resolveProduct } from "../scripts/recipe-content.mjs";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
@@ -23,7 +25,7 @@ const plain = text => text.replace(/<[^>]*>/g, "")
   .replace(/(\d)[ \u00a0\u202f]+%/g, "$1%")
   .replace(/[\s\u00a0\u202f]+/gu, " ").trim();
 
-test("original editorial paragraphs retain the author’s wording outside the archived price", async () => {
+test("@prices original editorial paragraphs retain the author’s wording outside the archived price", async () => {
   const paragraphs = [...(home + about + archive + journal).matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)].map(match => plain(match[1]));
   // The archive introduction and generated dates/platforms/record IDs are UI
   // metadata, not Oleg's paragraphs. Current prices are checked below.
@@ -93,20 +95,18 @@ test("journal updates preserve each dated author paragraph and source outside ap
   }
 });
 
-test("the latest owner price list supersedes dated September prices without changing the author text", () => {
+test("the latest owner price list supersedes dated September prices without changing the author text", async () => {
   const products = catalog.flatMap(category => category.items);
-  for (const [name, price] of [
-    ["Чир", "2200 ₽/кг"],
-    ["Филе трески", "2490 ₽/кг"],
-    ["Стейк лосося", "2990 ₽/кг"],
-    ["Скумбрия горячего копчения", "1650 ₽/кг"],
-    ["Скумбрия холодного копчения", "1800 ₽/кг"],
-  ]) {
-    assert.equal(products.find(product => product.name === name)?.price, price, name);
+  const approved = confirmedPrices(confirmations);
+  const original = JSON.parse(await read("content/prices/oleg-2026-10-21.json"));
+  for (const name of ["Чир", "Филе трески", "Стейк лосося", "Скумбрия горячего копчения", "Скумбрия холодного копчения"]) {
+    const product = products.find(item => item.name === name);
+    const previous = original.rows.find(row => row.product === product.id);
+    assert.equal(product.price, approved.get(product.id) ?? previous.price, name);
   }
 });
 
-test("selling publications expose their sourced catalog position and current price on the published page", async () => {
+test("@prices selling publications expose their sourced catalog position and current price on the published page", async () => {
   const products = catalog.flatMap(category => category.items);
   for (const entry of ids.filter(entry => !recipeForEntry(entry.id))) {
     const source = entry.source?.url ?? `https://t.me/kapitanseledkin/${entry.id}`;
@@ -121,14 +121,14 @@ test("selling publications expose their sourced catalog position and current pri
       assert.ok(product.quantityUnit, `Missing selling unit: ${product.id}`);
       assert.match(catalogPrice(product.price), /\d.*₽/, `Missing confirmed price: ${product.id}`);
       assert.ok(context.includes(`href="${productHref(product, "../../")}"`), `Missing exact catalog link in ${entry.id}: ${product.id}`);
-      assert.ok(plain(context).includes(plain(catalogPrice(product.price))), `Missing current price in ${entry.id}: ${product.id}`);
+      assert.equal(linkedPrice(context, product.id), catalogPrice(product.price), `Missing current price in ${entry.id}: ${product.id}`);
     }
   }
   const repeat = await read("journal/698/index.html");
   assert.ok(repeat.includes('href="../../catalog/?product=caspian-herring#product-caspian-herring"'));
 });
 
-test("recipes never silently omit their product", () => {
+test("@prices recipes never silently omit their product", () => {
   for (const recipe of recipes) {
     if (recipe.products.length) {
       for (const selection of recipe.products) {

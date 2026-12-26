@@ -21,6 +21,7 @@ test("only exact amounts in matching products and both messages select the price
   const plan = releasePlan(update);
   assert.equal(plan.scope, "scoped");
   assert.equal(plan.browser_grep, "@prices");
+  assert.equal(plan.node_suite, "prices");
   assert.deepEqual(plan.price_ids, ["roe"]);
   assert.ok(plan.code_checks_required && plan.publish_required);
   for (const damaged of [
@@ -49,6 +50,17 @@ test("three price changes plus only the homepage label offset select five cases 
   const plan = releasePlan([...prices, css, reference]);
   assert.equal(plan.scope, "scoped");
   assert.equal(plan.browser_grep, "@hero-actions|@prices");
+  assert.equal(plan.node_suite, "prices");
+  assert.equal(releasePlan([css]).node_suite, "none");
+  assert.equal(releasePlan([css]).code_checks_required, true);
+  assert.equal(releasePlan([css, { path: "content/prices/confirmed.json" }]).node_suite, "all");
+  assert.equal(releasePlan([...prices, { path: "content/prices/confirmed.json" }]).node_suite, "prices");
+  assert.equal(releasePlan([...prices, { path: "content/site.json" }]).node_suite, "all");
+  assert.equal(releasePlan([...prices, css], "full").node_suite, "all");
+  assert.equal(releasePlan([...prices, css, { path: "scripts/build-catalog.mjs" }]).node_suite, "all");
+  const pending = [...prices, css, { path: "tests/catalog-model.test.mjs" }, { path: "scripts/test-after-lint.mjs" }];
+  assert.equal(releasePlan(pending).node_suite, "all");
+  assert.equal(releasePlan(pending, "auto", [...prices, css].map(change => change.path)).node_suite, "prices");
   assert.deepEqual(plan.price_ids, ids);
   assert.ok(plan.code_checks_required && plan.publish_required);
   const cases = ["@hero-actions", "@hero-actions", ...ids.map(() => "@prices")];
@@ -61,6 +73,7 @@ test("three price changes plus only the homepage label offset select five cases 
   for (const [region, tag] of [["mobile-hero", "@afisha"], ["journal-hero-products", "@hero-journal"]]) {
     const hero = change("index.html", amount => `<!-- shared:${region}:start -->${price(amount)}<!-- shared:${region}:end -->`);
     const expanded = releasePlan([...prices, css, hero]);
+    assert.equal(expanded.node_suite, "all");
     assert.deepEqual(expanded.browser_grep.split("|"), ["@hero-actions", "@prices", tag].sort());
   }
 });
@@ -109,6 +122,8 @@ test("one build is checked in bounded groups, no browser job for unchanged site 
   assert.throws(() => browserPlan({ scope: "scoped", browser_grep: "" }));
   const workflow = readFileSync(new URL("../.github/workflows/pages.yml", import.meta.url), "utf8");
   assert.match(workflow, /fail-fast: false/);
+  assert.ok(workflow.includes('NODE_SUITE: ${{ steps.scope.outputs.node_suite }}'));
+  assert.ok(workflow.indexOf("pnpm run lint") < workflow.indexOf("node scripts/test-after-lint.mjs"));
   assert.match(workflow, /needs: \[build, browser\]/);
   assert.match(workflow, /needs\.browser\.result == 'success'/);
   assert.match(workflow, /--shard="\$SHARD"/);
@@ -119,6 +134,10 @@ test("one build is checked in bounded groups, no browser job for unchanged site 
 test("manual browser rehearsal never deploys or narrows real public changes", () => {
   const rehearsal = releasePlan([], "browser-check");
   assert.equal(rehearsal.scope, "browser-check");
+  assert.equal(rehearsal.node_suite, "prices");
+  assert.equal(releasePlan([]).node_suite, "all");
+  assert.equal(releasePlan(null).node_suite, "all");
+  assert.equal(releasePlan([], "editorial").node_suite, "none");
   assert.equal(rehearsal.browser_grep, "@hero-actions|@prices");
   assert.equal(rehearsal.price_ids.length, 3);
   assert.deepEqual(releasePlan([data, catalog], "browser-check").price_ids, ["roe"]);
@@ -148,6 +167,7 @@ test("a post cannot cover an extra command after packaging or a different upload
     current.replace("      - name: Upload the single", "      - run: echo broken > _site/index.html\n      - name: Upload the single"),
     current.replace("path: _site", "path: elsewhere"), current.replace("actions/deploy-pages@", "actions/other@"),
     current.replace("pnpm run lint", "pnpm run other"),
+    current.replace("node scripts/test-after-lint.mjs", "node scripts/other.mjs"),
   ]) assert.equal(plan(damaged).scope, "full");
 });
 

@@ -1,4 +1,4 @@
-import { categorySize, legacyCatalogSize } from "../helpers/catalog.mjs";
+import { categorySize, legacyCatalogSize, currentPrice } from "../helpers/catalog.mjs";
 import { test, expect } from "@playwright/test";
 
 async function waitForStableViewport(link) {
@@ -43,7 +43,7 @@ test("a buyer can use an old category link and keep moved products in the saved 
   await page.goto("catalog/?product=other-016&audit=taxonomy#product-other-016");
   await expect(page.locator("[data-catalog-select]")).toHaveValue("fillet");
   await expect(products).toHaveCount(1);
-  await expect(products.locator("strong")).toHaveText("872 ₽ за 500 г");
+  await expect(products.locator("strong")).toHaveText(currentPrice("other-016"));
   await expect(list.getByRole("textbox", { name: /^Количество.*Фарш форели/ })).toHaveValue("1");
   const draft = new URL(await list.getByRole("link", { name: "Открыть список в WhatsApp" }).getAttribute("href")).searchParams.get("text");
   expect(draft).toContain("Фарш форели");
@@ -80,8 +80,8 @@ test("catalog category selection and the expanded PBG description reflow without
 test("early Facebook advice keeps its source, photograph and current product route @journal @recipes", async ({ page }, testInfo) => {
   test.setTimeout(90000);
   const stories = [
-    { id: "facebook-2018-12-15-nerka", date: "2018-12-15", product: "frozen-fish-007", price: "1 820 ₽/кг" },
-    { id: "facebook-2018-02-16-herring", date: "2018-02-16", product: "prepared-fish-009", price: "990 ₽/кг" },
+    { id: "facebook-2018-12-15-nerka", date: "2018-12-15", product: "frozen-fish-007", price: currentPrice("frozen-fish-007") },
+    { id: "facebook-2018-02-16-herring", date: "2018-02-16", product: "prepared-fish-009", price: currentPrice("prepared-fish-009") },
   ];
   for (const theme of ["light", "dark"]) for (const story of stories) {
     await page.addInitScript(theme => localStorage.setItem("seledkin-theme", theme), theme);
