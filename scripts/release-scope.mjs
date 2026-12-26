@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -12,7 +11,7 @@ const tooling = /^(?:(?:tests|scripts|templates|content|docs|\.github)\/|playwri
 const releaseScopeFile = "scripts/release-scope.mjs";
 const staticCheckFile = "scripts/check-static.mjs";
 const pagesWorkflowFile = ".github/workflows/pages.yml";
-const releaseCodeFiles = new Set([releaseScopeFile, pagesWorkflowFile]);
+const releaseCodeFiles = new Set([releaseScopeFile, pagesWorkflowFile, "scripts/browser-plan.mjs", "scripts/preview-release.mjs"]);
 const workflowFile = /^\.github\/workflows\/[^/]+\.ya?ml$/;
 // The December media audit verified that these former-layout pictures have no
 // consumers. Only their complete removal and exact checklist update can
@@ -28,9 +27,31 @@ const retiredPhotos = new Set([
 ]);
 
 function isReleaseMaintenance({ path, before, after }) {
-  if (path === releaseScopeFile) return true;
+  if (path !== pagesWorkflowFile && releaseCodeFiles.has(path)) return true;
   if (path !== pagesWorkflowFile) {
     return workflowFile.test(path) && before != null && after === null;
+  }
+  // A release-only change remains in the Pages diff until the next post.
+  // Limit this migration to the existing build and Chrome gate. Do not
+  // accept new build commands or an alternative upload/deployment target.
+  if (typeof before === "string" && typeof after === "string" && !before.includes("\n  browser:") && after.includes("\n  browser:")) {
+    const build = after.split("\n  browser:")[0];
+    const checks = yaml => yaml.match(/      - name: Checkout\n[\s\S]*?        run: pnpm install --frozen-lockfile --ignore-scripts\n/)?.[0];
+    const chrome = yaml => yaml.match(/      - name: Verify the selected post using preinstalled Chrome\n(?:        [^\n]*\n)+/)?.[0];
+    const commands = text => text.match(/^ *(?:- )?(?:uses|run): .*$/gm) ?? [];
+    const original = checks(before), post = chrome(before);
+    const deploy = before.slice(before.indexOf("    environment:\n")).replace("    needs: build\n", "").trimEnd();
+    const upload = before.slice(before.indexOf("        uses: actions/upload-pages-artifact@"), before.indexOf("\n  deploy:"))
+      .replace("          path: _site", "          name: ${{ steps.artifact.outputs.name }}\n          path: _site");
+    if (original && original === checks(build) && post && post === chrome(build)
+      && build.trimEnd().endsWith(upload.trimEnd()) && upload.includes("path: _site")
+      && after.endsWith(deploy + "\n        with:\n          artifact_name: ${{ needs.build.outputs.artifact_name }}\n")
+      && JSON.stringify(commands(build)) === JSON.stringify([
+        ...commands(original), "        run: node scripts/browser-plan.mjs", ...commands(post),
+        "        uses: actions/upload-artifact@v7.0.2",
+        '        run: echo "name=site-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"',
+        ...commands(upload),
+      ])) return true;
   }
   // Allow the migration of the two lint/test guards. Other Pages edits
   // can change the artifact or its checks and retain their normal scope.
@@ -357,12 +378,22 @@ function onlyHeroActionLabelOffset(before, after, selector) {
 // Only move the lettering or the ink of a standalone harpoon. Changing the
 // button box, mixed text/icons, theme tokens or any other property is outside.
 function onlyControlOptics(before, after, selector) {
-  if (before || !after) return false;
+  if (!after) return false;
   const body = after.body.trim();
-  if (selector === "button > .harpoon-mark:only-child > use") {
-    return /^transform:\s*translate\(-[0-5]%,\s*-[0-5](?:\.\d)?%\);$/.test(body);
+  const control = selector.replace(/\s+/g, " ");
+  if (before && [
+    ":where(button, summary, .source-button, .floating-menu, .catalog-order-shortcut, .source-hero__journal-link, .source-hero__journal-control)",
+    ":where(.source-button, .floating-menu, .theme-toggle)",
+  ].includes(control)) {
+    const offset = /(^|;)\s*--control-label-offset\s*:\s*-?0?\.0\d+em\s*;/g;
+    const mask = rule => rule.body.replace(offset, "$1OFFSET;");
+    return mask(before) === mask(after) && mask(after) !== after.body;
   }
-  return selector === ".source-button__label,\n  .theme-toggle [data-theme-label],\n  .floating-menu__label"
+  if (selector === "button > .harpoon-mark:only-child > use") {
+    const ink = /^transform:\s*translate\(-[0-5](?:\.\d)?%,\s*-[0-5](?:\.\d)?%\);$/;
+    return (!before || ink.test(before.body.trim())) && ink.test(body);
+  }
+  return !before && selector === ".source-button__label,\n  .theme-toggle [data-theme-label],\n  .floating-menu__label"
     && body === "transform: translateY(round(nearest, var(--control-label-offset), .5px));";
 }
 
@@ -401,24 +432,8 @@ function cssTags(before, after, recipeSheet = false) {
   } catch { return null; }
 }
 
-// The shared control migration already ran the full browser suite. Only
-// this exact published diff (both sides, paths and statuses) can reuse it.
-// Any subsequent edit, missing base or extra site file takes the normal path.
-function sharedControlRelease(changes) {
-  const site = changes.filter(({ path }) => !tooling.test(path));
-  if (site.length !== 8 || !site.some(change => change.path === "assets/styles.css")) return false;
-  return createHash("sha256").update(JSON.stringify(site)).digest("hex")
-    === "0fc73d3986f734cb4e9bdb6aa98853680ba5f05f598094ca60f8d2401826755a";
-}
-
-export function scopedBrowserTags(changes) {
+export function scopedBrowserTags(changes, explain = () => {}) {
   if (!changes) return null;
-  if (sharedControlRelease(changes)) return [
-    "@control-optics", "homepage action controls", "capitals have equal visible",
-    "ordinary action buttons", "selected order controls reflow at 320px with 4",
-    "order shortcut keeps its label", "a buyer builds one order", "desktop journal orders",
-    "afisha order stays", "all recipes and advice retain", "desktop category photographs"
-  ];
   const aboutMoves = changes.filter(({ path, before, after }) => path === 'about/index.html' && onlyAboutStoryOrder(before, after));
   if (aboutMoves.length) {
     const published = changes.filter(({ path }) => !tooling.test(path));
@@ -429,17 +444,25 @@ export function scopedBrowserTags(changes) {
   }
   const tags = new Set();
   const catalogChange = changes.find(change => change.path === "assets/catalog-data.js");
+  const prices = catalogPriceIds(changes);
   for (const { path, before, after } of changes) {
+    const unknown = () => { explain(path); return null; };
     if (tooling.test(path)) continue;
+    if (prices.length && ["assets/catalog-data.js", "catalog/index.html"].includes(path)) {
+      tags.add("@prices");
+      continue;
+    }
+    if (prices.length && (path === "recipes/index.html" || path === "index.html" || /^(recipes|journal)\/\d+\/index\.html$/.test(path))
+      && onlyLinkedPrices({ path, before, after }, catalogChange)) continue;
     if (/\.(?:js|html)$/.test(path) && before != null && after != null && resourceVersions(before) === resourceVersions(after)) {
       continue;
     } else if (path === "assets/styles.css") {
       const affected = cssTags(before, after);
-      if (!affected) return null;
+      if (!affected) return unknown();
       affected.forEach(tag => tags.add(tag));
     } else if (["assets/recipes-directory.css", "assets/recipes-editorial.css"].includes(path)) {
       const affected = cssTags(before, after, true);
-      if (!affected || affected.some(tag => tag !== "@recipes")) return null;
+      if (!affected || affected.some(tag => tag !== "@recipes")) return unknown();
       affected.forEach(tag => tags.add(tag));
     } else if (componentScripts[path] && after != null) {
       componentScripts[path].forEach(tag => tags.add(tag));
@@ -459,22 +482,22 @@ export function scopedBrowserTags(changes) {
         tags.add("@delivery");
         continue;
       }
-      if (recipeDetail.test(path) && onlyRecipePricesFromCatalog({ path, before, after }, catalogChange)) {
+      if (recipeDetail.test(path) && onlyLinkedPrices({ path, before, after }, catalogChange)) {
         tags.add("@recipes");
         continue;
       }
       if (path === "index.html") {
         const affected = homeBrowserTags(oldHtml, newHtml);
-        if (!affected) return null;
+        if (!affected) return unknown();
         affected.forEach(tag => tags.add(tag));
         continue;
       }
       const region = ["catalog/index.html", "recipes/index.html"].includes(path) || /^journal\/\d+\/index\.html$/.test(path)
         ? /<main\b[^>]*>[\s\S]*?<\/main>/ : null;
       if (!region || !region.test(oldHtml) || !region.test(newHtml)
-        || oldHtml.replace(region, "COMPONENT") !== newHtml.replace(region, "COMPONENT")) return null;
+        || oldHtml.replace(region, "COMPONENT") !== newHtml.replace(region, "COMPONENT")) return unknown();
       tags.add(path === "catalog/index.html" ? "@catalog" : path === "recipes/index.html" ? "@recipes" : "@journal");
-    } else return null;
+    } else return unknown();
   }
   if (tags.size && changes.some(({ path }) => path === "tests/browser/typographic-copy.spec.mjs")) {
     tags.add("@typographic-copy");
@@ -484,31 +507,67 @@ export function scopedBrowserTags(changes) {
 
 const recipeDetail = /^recipes\/\d+\/index\.html$/;
 
-function onlyRecipePricesFromCatalog({ path, before, after }, catalogChange) {
+// A price-only catalog update must reproduce every changed card, including
+// both encoded messenger drafts. Keep other products and package units intact.
+const productRows = source => new Map([...source.matchAll(/^\s*item\((.*)\),\r?\n/gm)].map(([, args]) => {
+  const row = JSON.parse(`[${args}]`);
+  return [row[0], row];
+}));
+
+export function catalogPriceIds(changes) {
+  const data = changes?.find(change => change.path === "assets/catalog-data.js");
+  const page = changes?.find(change => change.path === "catalog/index.html");
+  if (!data?.before || !data.after || !page?.before || !page.after) return [];
+  const ids = catalogDataChanges(data.before, data.after);
+  if (!ids?.length) return [];
+  const old = productRows(data.before), next = productRows(data.after);
+  const invariant = ([id, unit, name, price, description, metadata = {}]) => {
+    const { priceSource, ...other } = metadata ?? {};
+    return JSON.stringify([id, unit, name, price.replace(/^\d+/, ""), description, other]);
+  };
+  const amounts = new Map();
+  for (const id of ids) {
+    const a = old.get(id), b = next.get(id);
+    if (!/^[a-z0-9-]+$/.test(id) || !a || !b || ![a, b].every(row => typeof row[3] === "string" && /^[1-9]\d* ₽\//.test(row[3]))
+      || a[3] === b[3] || invariant(a) !== invariant(b)) return [];
+    amounts.set(id, [catalogPrice(a[3]), catalogPrice(b[3])]);
+  }
+  const card = /<article class="catalog-product" id="product-([a-z0-9-]+)" tabindex="-1" data-product-id="\1"[^>]*>[\s\S]*?<\/article>/g;
+  const expected = page.before.replace(card, (html, id) => {
+    if (!amounts.has(id)) return html;
+    const [previous, current] = amounts.get(id);
+    if (!html.includes(`<strong>${previous}</strong>`) || html.split(encodeURIComponent(previous)).length !== 3) return html;
+    amounts.delete(id);
+    return html.replaceAll(previous, current).replaceAll(encodeURIComponent(previous), encodeURIComponent(current));
+  });
+  return amounts.size === 0 && expected !== page.before && expected === page.after ? ids : [];
+}
+
+function onlyLinkedPrices({ path, before, after }, catalogChange) {
   if (!before || !after || !catalogChange) return false;
   const ids = catalogDataChanges(catalogChange.before, catalogChange.after);
   if (!ids?.length || JSON.stringify(before.match(activeContent)) !== JSON.stringify(after.match(activeContent))) return false;
 
-  const literalPrices = source => new Map([...source.matchAll(/^\s*item\((.*)\),\r?\n/gm)].map(([, args]) => {
-    const [id, , , price] = JSON.parse(`[${args}]`);
-    return [id, price];
-  }));
-  const oldPrices = literalPrices(catalogChange.before);
-  const newPrices = literalPrices(catalogChange.after);
-  // Rebuild every amount from the linked product ID. Detail cards show a
+  const oldPrices = productRows(catalogChange.before);
+  const newPrices = productRows(catalogChange.after);
+  // Rebuild each amount from the linked product ID. Detail and homepage cards show a
   // plain amount, whereas directory links allow a soft break before the unit.
-  const detail = recipeDetail.test(path);
-  const renderPrice = value => detail ? catalogPrice(value) : catalogPrice(value).replace("/", "<wbr>/");
+  const detail = path !== "recipes/index.html";
+  const renderPrice = value => catalogPrice(value).replace("/", "<wbr>/");
   const card = /<article class="meal-product">\s*<h3><a href="\.\.\/\.\.\/catalog\/\?product=([a-z\d-]+)#product-\1">[^<]+<\/a><\/h3>\s*(?:<p>[^<]+<\/p>\s*)?<strong>[^<]+<\/strong>\s*<\/article>/g;
   const productLink = /<a class="recipe-record-product(?: recipe-editorial-product__link)?" data-recipe-id="[\w-]+" href="\.\.\/catalog\/\?product=([a-z\d-]+)#product-\1">[\s\S]*?<\/a>/g;
-  const expected = before.replace(detail ? card : productLink, (html, id) => {
-    const previous = oldPrices.get(id), current = newPrices.get(id);
+  const preview = /<h4><a href="catalog\/\?product=([a-z\d-]+)#product-\1"><span class="catalog-product-name">[^<]+<\/span><\/a><\/h4><strong>[^<]+<\/strong>/g;
+  const directoryCard = /<article class="meal-product">\s*<h4><a href="\.\.\/catalog\/\?product=([a-z\d-]+)#product-\1">[^<]+<\/a><\/h4>\s*(?:<p>[^<]+<\/p>\s*)?<strong>[^<]+<\/strong>\s*<\/article>/g;
+  const replacePrice = (html, id) => {
+    const previous = oldPrices.get(id)?.[3], current = newPrices.get(id)?.[3];
     if (!ids.includes(id) || typeof previous !== "string" || typeof current !== "string" || previous === current) return html;
     if (/[<>]/.test(current)) return html;
-    if (detail) return html.replace(`<strong>${renderPrice(previous)}</strong>`, () => `<strong>${renderPrice(current)}</strong>`);
+    if (!html.startsWith("<a ")) return html.replace(`<strong>${catalogPrice(previous)}</strong>`, () => `<strong>${catalogPrice(current)}</strong>`);
     const label = '<span class="recipe-record-product__price">' + (html.includes("recipe-editorial-product__link") ? "<strong>" : "");
     return html.replace(label + renderPrice(previous), () => label + renderPrice(current));
-  });
+  };
+  const expected = detail ? before.replace(path === "index.html" ? preview : card, replacePrice)
+    : before.replace(productLink, replacePrice).replace(directoryCard, replacePrice);
   return expected !== before && expected === after;
 }
 
@@ -536,19 +595,21 @@ export function classifyRelease(changes) {
   const catalogChange = changes.find(({ path }) => path === "assets/catalog-data.js");
   const photoCleanup = new Set(retiredPhotoChanges(changes));
   const editorialChanges = changes.filter(change => !isReleaseMaintenance(change) && !photoCleanup.has(change)
-    && (change.path !== "recipes/index.html" || !onlyRecipePricesFromCatalog(change, catalogChange)));
+    && (change.path !== "recipes/index.html" || !onlyLinkedPrices(change, catalogChange)));
   if (editorialOnly(editorialChanges)) return "editorial";
+  if (editorialChanges.some(({ path }) => path === pagesWorkflowFile)
+    && editorialOnly(editorialChanges.filter(({ path }) => path !== pagesWorkflowFile))) return "full";
   if (published.every(({ path, before, after }) => path.endsWith(".html") && onlyTypography(before, after))) return "typography";
   if (published.every(({ path, before, after }) => path.endsWith(".html") && onlyAnchorTargets(before, after))) return "links";
   const tags = scopedBrowserTags(changes);
   return tags?.length ? "scoped" : "full";
 }
 
-export function readReleaseChanges(base) {
+export function readReleaseChanges(base, head = "HEAD") {
   if (!/^[a-f0-9]{40}$/i.test(base || "") || /^0+$/.test(base)) return null;
   const git = args => execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   try {
-    const entries = git(["diff", "--name-status", "--no-renames", "-z", base, "HEAD"]).split("\0").filter(Boolean);
+    const entries = git(["diff", "--name-status", "--no-renames", "-z", base, head]).split("\0").filter(Boolean);
     const content = (ref, path) => {
       try { return git(["show", `${ref}:${path}`]); } catch { return null; }
     };
@@ -556,7 +617,7 @@ export function readReleaseChanges(base) {
     for (let index = 0; index < entries.length; index += 2) {
       const [status, path] = entries.slice(index, index + 2);
       changes.push({ path, status, ...(path === staticCheckFile || /\.(?:html|json|xml|css|js|ya?ml)$/.test(path)
-        ? { before: content(base, path), after: content("HEAD", path) } : {}) });
+        ? { before: content(base, path), after: content(head, path) } : {}) });
     }
     return changes;
   } catch {
@@ -568,22 +629,35 @@ export function selectReleaseChecks(changes, requested = "auto") {
   // A manual editorial request never widens the collected test set or bypasses
   // content-only boundaries. Mixed/runtime changes retain their normal scope.
   const scope = requested === "full" ? "full" : classifyRelease(changes);
+  if (requested === "browser-check" && scope === "none") return { scope: "browser-check", grep: "@control-optics|@prices|@assortment-photo" };
   if (requested === "editorial" && scope === "none") return { scope: "editorial-check", grep: "" };
   return { scope, grep: scope === "scoped" ? scopedBrowserTags(changes).join("|") : "" };
 }
 
-export const shouldPublish = (scope, requested = "auto") => requested !== "editorial" && !["none", "editorial-check"].includes(scope);
+export const shouldPublish = (scope, requested = "auto") => !["editorial", "browser-check"].includes(requested) && !["none", "editorial-check", "browser-check"].includes(scope);
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const changes = readReleaseChanges(process.argv[2]);
-  const { scope, grep } = selectReleaseChecks(changes, process.argv[3]);
-  const pages = scope === "typography" || (scope === "scoped" && grep.split("|").includes("@typography"))
-    ? typographyReleasePages(changes) : [];
+export function releasePlan(changes, requested = "auto") {
+  const { scope, grep } = selectReleaseChecks(changes, requested);
+  const hasTag = name => grep.split("|").includes(name);
+  const pages = scope === "typography" || hasTag("@typography") ? typographyReleasePages(changes) : [];
   const ids = scope === "editorial" ? editorialReleaseIds(changes)
     : scope === "editorial-check" ? [String(JSON.parse(readFileSync(new URL("../content/journal.json", import.meta.url), "utf8"))[0].id)] : [];
-  const codeChecksRequired = !["editorial", "editorial-check"].includes(scope)
+  const codeChecks = !["editorial", "editorial-check"].includes(scope)
     || changes.some(change => releaseCodeFiles.has(change.path));
-  const output = `editorial_ids=${JSON.stringify(ids)}\nscope=${scope}\ncode_checks_required=${codeChecksRequired}\npublish_required=${shouldPublish(scope, process.argv[3])}\nbrowser_required=${["full", "editorial", "editorial-check", "typography", "scoped"].includes(scope)}\nbrowser_grep=${grep}\ntypography_pages=${JSON.stringify(pages)}\n`;
+  return {
+    editorial_ids: ids, scope, code_checks_required: codeChecks, publish_required: shouldPublish(scope, requested),
+    browser_required: ["full", "editorial", "editorial-check", "browser-check", "typography", "scoped"].includes(scope),
+    browser_grep: scope === "typography" ? "@typography" : grep, typography_pages: pages,
+    price_ids: scope === "full" || hasTag("@prices") ? catalogPriceIds(changes) : [],
+  };
+}
+
+export function printPlan(plan) {
+  const output = Object.entries(plan).map(([key, value]) => `${key}=${Array.isArray(value) ? JSON.stringify(value) : value}\n`).join("");
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, output);
   process.stdout.write(output);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  printPlan(releasePlan(readReleaseChanges(process.argv[2]), process.argv[3]));
 }

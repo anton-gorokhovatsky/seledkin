@@ -5,7 +5,7 @@ import { catalogPrice } from "../../assets/catalog-model.js";
 import { homeJournalEntries as currentJournal, mobileHomeEntries, resolveHomeProduct } from "../../scripts/site-content.mjs";
 const currentProducts = mobileHomeEntries.map(entry => resolveHomeProduct(entry).product);
 
-test("desktop journal orders the pictured catalog product and clears the previous draft @catalog @hero-journal", async ({ page })=>{
+test("desktop journal orders the pictured catalog product and clears the previous draft @catalog @hero-journal @control-optics @prices", async ({ page })=>{
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
@@ -139,7 +139,7 @@ test("afisha Telegram copying recovers and never keeps the previous photograph's
   if (!currentProducts[1].name.includes(currentProducts[0].name)) expect(plain(copied[0])).not.toContain(plain(currentProducts[0].name));
 });
 
-test("afisha order stays with its photo and remains readable at 320px with enlarged text @afisha", async ({ page }) => {
+test("afisha order stays with its photo and remains readable at 320px with enlarged text @afisha @control-optics", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   for (const theme of ["light", "dark"]) {
     await page.addInitScript(theme => localStorage.setItem("seledkin-theme", theme), theme);

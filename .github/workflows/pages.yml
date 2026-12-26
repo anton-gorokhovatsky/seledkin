@@ -6,20 +6,18 @@ on:
   workflow_dispatch:
     inputs:
       checks:
-        description: Automatic scope, editorial rehearsal without publishing, or full checks
+        description: Automatic release, editorial or browser rehearsal without publishing, or full release
         type: choice
         default: auto
-        options: [auto, editorial, full]
+        options: [auto, editorial, browser-check, full]
 
 permissions:
   contents: read
   deployments: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: true
+  group: ${{ (inputs.checks == 'editorial' || inputs.checks == 'browser-check') && 'pages-rehearsal' || 'pages' }}
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -27,6 +25,11 @@ jobs:
     outputs:
       scope: ${{ steps.scope.outputs.scope }}
       publish_required: ${{ steps.scope.outputs.publish_required }}
+      browser_shards: ${{ steps.plan.outputs.browser_shards }}
+      browser_grep: ${{ steps.scope.outputs.browser_grep }}
+      typography_pages: ${{ steps.scope.outputs.typography_pages }}
+      price_ids: ${{ steps.scope.outputs.price_ids }}
+      artifact_name: ${{ steps.artifact.outputs.name }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -93,40 +96,14 @@ jobs:
         if: steps.scope.outputs.browser_required == 'true'
         run: pnpm install --frozen-lockfile --ignore-scripts
 
-      - name: Reuse installed browsers
-        if: steps.scope.outputs.browser_required == 'true' && steps.scope.outputs.scope != 'editorial' && steps.scope.outputs.scope != 'editorial-check'
-        uses: actions/cache@v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('pnpm-lock.yaml') }}
-
-      - name: Install browsers
-        timeout-minutes: 6
-        if: steps.scope.outputs.browser_required == 'true' && steps.scope.outputs.scope != 'editorial' && steps.scope.outputs.scope != 'editorial-check'
-        run: |
-          # The Azure Ubuntu mirror was exceptionally slow in the release job.
-          for seledkin_ubuntu_source in /etc/apt/sources.list /etc/apt/sources.list.d/*.sources /etc/apt/sources.list.d/*.list; do
-            [ -f "$seledkin_ubuntu_source" ] || continue
-            sudo sed -i -E 's#https?://azure\.archive\.ubuntu\.com/ubuntu#https://archive.ubuntu.com/ubuntu#g' "$seledkin_ubuntu_source"
-          done
-          pnpm exec playwright install --with-deps chromium webkit
-
-      - name: Verify customer journeys in Chromium and WebKit
-        if: steps.scope.outputs.browser_required == 'true' && steps.scope.outputs.scope != 'editorial' && steps.scope.outputs.scope != 'editorial-check'
+      - name: Count selected tests and plan parallel jobs
+        id: plan
         env:
           RELEASE_SCOPE: ${{ steps.scope.outputs.scope }}
-          TYPOGRAPHY_PAGES: ${{ steps.scope.outputs.typography_pages }}
           BROWSER_GREP: ${{ steps.scope.outputs.browser_grep }}
-          PLAYWRIGHT_SITE_DIR: _site
-          PLAYWRIGHT_WORKERS: 2
-        run: |
-          if [ "$RELEASE_SCOPE" = "typography" ]; then
-            pnpm exec playwright test --grep @typography
-          elif [ "$RELEASE_SCOPE" = "scoped" ]; then
-            pnpm exec playwright test --grep "$BROWSER_GREP"
-          else
-            pnpm run test:browser
-          fi
+          TYPOGRAPHY_PAGES: ${{ steps.scope.outputs.typography_pages }}
+          PRICE_IDS: ${{ steps.scope.outputs.price_ids }}
+        run: node scripts/browser-plan.mjs
 
       - name: Verify the selected post using preinstalled Chrome
         if: contains(fromJSON('["editorial","editorial-check"]'), steps.scope.outputs.scope)
@@ -138,29 +115,109 @@ jobs:
           google-chrome --version
           pnpm exec playwright test --config=playwright.editorial.config.mjs
 
-      - name: Keep browser evidence
-        if: always() && steps.scope.outputs.browser_required == 'true'
+      - name: Keep editorial evidence
+        if: always() && contains(fromJSON('["editorial","editorial-check"]'), steps.scope.outputs.scope)
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: browser-evidence
+          name: editorial-evidence-${{ github.run_attempt }}
           path: test-results/
           retention-days: 14
 
-      - name: Upload Pages artifact
-        if: steps.scope.outputs.publish_required == 'true'
+      - name: Name this build once, including across job retries
+        id: artifact
+        run: echo "name=site-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the single build for verification and optional deployment
+        if: steps.scope.outputs.publish_required == 'true' || steps.plan.outputs.browser_shards != '[]'
         uses: actions/upload-pages-artifact@v5.0.0
         with:
+          name: ${{ steps.artifact.outputs.name }}
           path: _site
           include-hidden-files: true
 
+  browser:
+    needs: build
+    if: needs.build.outputs.browser_shards != '[]'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.build.outputs.browser_shards) }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: ${{ needs.build.outputs.artifact_name }}
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
+          path: ${{ runner.temp }}/build
+      - name: Unpack exactly the Pages artifact
+        run: mkdir _site && tar -xf "$RUNNER_TEMP/build/artifact.tar" -C _site
+      - name: Install browser test dependencies
+        timeout-minutes: 3
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Reuse installed browsers
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install browsers
+        timeout-minutes: 6
+        run: |
+          # The Azure Ubuntu mirror was exceptionally slow in the release job.
+          for seledkin_ubuntu_source in /etc/apt/sources.list /etc/apt/sources.list.d/*.sources /etc/apt/sources.list.d/*.list; do
+            [ -f "$seledkin_ubuntu_source" ] || continue
+            sudo sed -i -E 's#https?://azure\.archive\.ubuntu\.com/ubuntu#https://archive.ubuntu.com/ubuntu#g' "$seledkin_ubuntu_source"
+          done
+          pnpm exec playwright install --with-deps chromium webkit
+
+      - name: Verify customer journeys in Chromium and WebKit
+        env:
+          TYPOGRAPHY_PAGES: ${{ needs.build.outputs.typography_pages }}
+          PRICE_IDS: ${{ needs.build.outputs.price_ids }}
+          BROWSER_GREP: ${{ needs.build.outputs.browser_grep }}
+          SHARD: ${{ matrix.shard }}
+          PLAYWRIGHT_SITE_DIR: _site
+          PLAYWRIGHT_WORKERS: 2
+        run: |
+          args=(--shard="$SHARD")
+          if [ -n "$BROWSER_GREP" ]; then args+=(--grep "$BROWSER_GREP"); fi
+          pnpm exec playwright test "${args[@]}"
+
+      - name: Keep browser evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: browser-evidence-${{ strategy.job-index }}-${{ github.run_attempt }}
+          path: test-results/
+          retention-days: 14
+
   deploy:
-    if: needs.build.outputs.publish_required == 'true'
+    needs: [build, browser]
+    if: >-
+      ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.publish_required == 'true'
+          && ((needs.build.outputs.browser_shards == '[]' && needs.browser.result == 'skipped')
+          || (needs.build.outputs.browser_shards != '[]' && needs.browser.result == 'success')) }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
-    needs: build
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5.0.1
+        with:
+          artifact_name: ${{ needs.build.outputs.artifact_name }}

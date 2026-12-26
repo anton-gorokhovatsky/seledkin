@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("ordinary action buttons keep their visible side insets across page layouts", async ({ page }) => {
+test("ordinary action buttons keep their visible side insets across page layouts @control-optics", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   for (const route of ["?audit=button-insets", "catalog/?audit=button-insets", "recipes/?ingredient=roe&audit=button-insets", "about/?audit=button-insets", "recipes/692/?audit=button-insets", "404.html?audit=button-insets"]) {
     await page.goto(route);
@@ -39,7 +39,7 @@ test("ordinary action buttons keep their visible side insets across page layouts
   }
 });
 
-test("all recipes and advice retain large photographs and authored text in every ingredient selection @recipes", async ({ page }) => {
+test("all recipes and advice retain large photographs and authored text in every ingredient selection @recipes @control-optics", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("recipes/?audit=all-materials");
   await page.evaluate(() => document.fonts.ready);

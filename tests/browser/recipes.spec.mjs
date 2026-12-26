@@ -221,15 +221,19 @@ test("a buyer can cook the right shrimp variant and return to its current price 
   await expect(page.locator(".catalog-product:visible strong")).toHaveText("2 900 ₽/кг");
 });
 
-test("desktop category photographs respond to pointer and keyboard while a touch opens the catalog directly", async ({ page, browser, baseURL }, testInfo) => {
+test("desktop category photographs respond to pointer and keyboard while a touch opens the catalog directly @assortment-photo", async ({ page, browser, baseURL }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("?audit=recipes#assortment");
-  // Keep the pointer on the intended link after the web fonts settle.
+  // Finish the fragment scroll and put the link clear of the viewport
+  // edges before the real pointer moves. No synthetic events or retries.
+  const seafood = page.locator('.assortment-directory__link[href$="category-seafood"]');
   await page.evaluate(() => document.fonts.ready);
+  await seafood.evaluate(link => link.scrollIntoView({ block: "center", behavior: "instant" }));
+  await expect(seafood).toBeInViewport({ ratio: 1 });
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const photos = page.locator(".assortment-overview__photos");
   const original = await photos.boundingBox();
-  await page.locator('.assortment-directory__link[href$="category-seafood"]').hover();
+  await seafood.hover();
   await expect(photos.locator('[data-assortment-photo="seafood"]')).toBeVisible();
   // Focusing scrolls the page: a parked pointer must not hover another category.
   await page.mouse.move(0, 0);

@@ -13,7 +13,7 @@ async function auditOrderList(page) {
   })).violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) })))).toEqual([]);
 }
 
-test("the order shortcut keeps its label, count and harpoon together on narrow screens @catalog", async ({ page }, testInfo) => {
+test("the order shortcut keeps its label, count and harpoon together on narrow screens @catalog @control-optics", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 320, height: 844 });
   await page.addInitScript(() => localStorage.setItem("seledkin-order-list", JSON.stringify([
     "caviar-001", "caviar-002", "caviar-003", "caviar-004", "caviar-005", "trout-roe",
@@ -92,7 +92,7 @@ test("the order shortcut keeps scroll position when it receives keyboard focus @
 
 for (const [width, height, theme, count] of [[320, 568, "light", 4], [320, 568, "dark", 11],
   [390, 844, "dark", 4], [390, 844, "light", 11]]) {
-  test(`selected order controls reflow at ${width}px with ${count} items and user spacing @catalog`, async ({ page }, testInfo) => {
+  test(`selected order controls reflow at ${width}px with ${count} items and user spacing @catalog${count === 4 ? ' @control-optics' : ''}`, async ({ page }, testInfo) => {
     const productIds = ["caviar-001", "caviar-002", "caviar-003", "caviar-004", "caviar-005", "trout-roe",
       "caviar-007", "pink-salmon-roe-125", "pike-roe-112", "seafood-001", "seafood-002"];
     await page.addInitScript(({ ids, theme }) => {
@@ -192,7 +192,7 @@ for (const [width, height, theme, count] of [[320, 568, "light", 4], [320, 568, 
   });
 }
 
-test("a buyer builds one order with distinct packages, filters, persistence and keyboard removal @catalog", async ({ page }, testInfo) => {
+test("a buyer builds one order with distinct packages, filters, persistence and keyboard removal @catalog @control-optics", async ({ page }, testInfo) => {
   await page.goto("catalog/?q=черная+икра&audit=order-list");
   const first = page.locator("#product-caviar-001 [data-order-add]");
   const second = page.locator("#product-caviar-002 [data-order-add]");

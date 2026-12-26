@@ -48,7 +48,7 @@ test('action labels stay vertically centred and editorial harpoons stay beside t
 });
 
 
-test('homepage action controls keep their layout, full labels and first-line harpoon @hero-journal', async ({ page }, testInfo) => {
+test('homepage action controls keep their layout, full labels and first-line harpoon @hero-journal @control-optics', async ({ page }, testInfo) => {
   await page.route(/mc\.yandex|api\.mapbox/, route => route.abort());
   const evidence = [];
   for (const theme of ['light', 'dark']) {
@@ -116,7 +116,7 @@ test('homepage action controls keep their layout, full labels and first-line har
 // mask a raised label. Sample КАТАЛОГ, before the descending part of ЦЕНЫ.
 test.describe('catalog button on a high-density screen', () => {
   test.use({ deviceScaleFactor: 2 });
-  test('the capitals have equal visible padding @hero-journal', async ({ page }) => {
+  test('the capitals have equal visible padding @hero-journal @control-optics', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto('?audit=hero-button-ink');
     const button = page.locator('.source-hero__actions > .source-button');
