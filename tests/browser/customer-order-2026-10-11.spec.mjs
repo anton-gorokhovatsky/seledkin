@@ -62,7 +62,7 @@ test("footer icons stay centered beside their labels in both watches", async ({ 
   }
 });
 
-test("equal order channels keep the same appearance in delivery, catalog, menu and footer", async ({ browser, baseURL }, testInfo) => {
+test("equal order channels keep the same appearance in delivery, catalog, menu and footer @catalog", async ({ browser, baseURL }, testInfo) => {
   for (const theme of ["light", "dark"]) {
     // One theme initializer per context also keeps same-origin map frames from replaying an earlier watch.
     const context = await browser.newContext({ baseURL, viewport: { width: 1440, height: 1000 }, reducedMotion: "reduce" });

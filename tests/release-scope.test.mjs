@@ -376,6 +376,25 @@ test("shared tokens, mixed selectors, moved rules and unknown modules retain the
   assert.equal(classifyRelease([{ path:"catalog/index.html", before:'<main>catalog</main><footer>old</footer>', after:'<main>catalog</main><footer>new</footer>' }]), "full");
 });
 
+test("recipe detail prices must match both catalog versions for the linked product", () => {
+  const product = value => `  item("roe", "pack", "Икра форели", "${value} ₽/0,250 кг", "Банка"),\n`;
+  const catalog = { path: "assets/catalog-data.js", before: product(4990), after: product(5990) };
+  const page = '<main><article class="meal-product"><h3><a href="../../catalog/?product=roe#product-roe">Икра форели</a></h3>'
+    + '<p>Банка</p><strong>4 990 ₽ за 250 г</strong></article></main>';
+  const change = { path: "recipes/42/index.html", before: page, after: page.replace("4 990", "5 990") };
+  assert.deepEqual(selectReleaseChecks([change, catalog]), { scope: "scoped", grep: "@afisha|@catalog|@recipes" });
+  assert.equal(classifyRelease([change]), "full");
+  assert.equal(selectReleaseChecks([change, catalog], "full").scope, "full");
+  for (const after of [change.after.replace("5 990", "6 990"), change.after.replace("250", "125"),
+    change.after.replace("Банка", "Пачка"), change.after.replace("#product-roe", "#product-other"),
+    change.after + "<script>extra()</script>"]) {
+    assert.equal(classifyRelease([{ ...change, after }, catalog]), "full");
+  }
+  for (const original of [page.replace("4 990", "3 990"), page.replaceAll("product-roe", "product-other").replace("product=roe", "product=other")]) {
+    assert.equal(classifyRelease([{ ...change, before: original, after: original.replace(/(3|4) 990/, "5 990") }, catalog]), "full");
+  }
+});
+
 test("automatic publication versions do not turn a catalog change into a full-site pass", () => {
   assert.deepEqual(scopedBrowserTags([
     { path: "assets/catalog-data.js", before: "old catalog", after: "catalog with permanent IDs" },

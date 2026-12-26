@@ -394,6 +394,7 @@ export function scopedBrowserTags(changes) {
     return typographyReleasePages(others).length ? ['@about-story', '@typography'] : ['@about-story'];
   }
   const tags = new Set();
+  const catalogChange = changes.find(change => change.path === "assets/catalog-data.js");
   for (const { path, before, after } of changes) {
     if (tooling.test(path)) continue;
     if (/\.(?:js|html)$/.test(path) && before != null && after != null && resourceVersions(before) === resourceVersions(after)) {
@@ -424,6 +425,10 @@ export function scopedBrowserTags(changes) {
         tags.add("@delivery");
         continue;
       }
+      if (recipeDetail.test(path) && onlyRecipePricesFromCatalog({ path, before, after }, catalogChange)) {
+        tags.add("@recipes");
+        continue;
+      }
       if (path === "index.html") {
         const affected = homeBrowserTags(oldHtml, newHtml);
         if (!affected) return null;
@@ -443,7 +448,9 @@ export function scopedBrowserTags(changes) {
   return [...tags].sort();
 }
 
-function onlyRecipePricesFromCatalog({ before, after }, catalogChange) {
+const recipeDetail = /^recipes\/\d+\/index\.html$/;
+
+function onlyRecipePricesFromCatalog({ path, before, after }, catalogChange) {
   if (!before || !after || !catalogChange) return false;
   const ids = catalogDataChanges(catalogChange.before, catalogChange.after);
   if (!ids?.length || JSON.stringify(before.match(activeContent)) !== JSON.stringify(after.match(activeContent))) return false;
@@ -454,13 +461,19 @@ function onlyRecipePricesFromCatalog({ before, after }, catalogChange) {
   }));
   const oldPrices = literalPrices(catalogChange.before);
   const newPrices = literalPrices(catalogChange.after);
-  const renderPrice = value => catalogPrice(value).replace("/", "<wbr>/");
+  // Rebuild every amount from the linked product ID. Detail cards show a
+  // plain amount, whereas directory links allow a soft break before the unit.
+  const detail = recipeDetail.test(path);
+  const renderPrice = value => detail ? catalogPrice(value) : catalogPrice(value).replace("/", "<wbr>/");
+  const card = /<article class="meal-product">\s*<h3><a href="\.\.\/\.\.\/catalog\/\?product=([a-z\d-]+)#product-\1">[^<]+<\/a><\/h3>\s*(?:<p>[^<]+<\/p>\s*)?<strong>[^<]+<\/strong>\s*<\/article>/g;
   const productLink = /<a class="recipe-record-product(?: recipe-editorial-product__link)?" data-recipe-id="[\w-]+" href="\.\.\/catalog\/\?product=([a-z\d-]+)#product-\1">[\s\S]*?<\/a>/g;
-  const expected = before.replace(productLink, (link, id) => {
+  const expected = before.replace(detail ? card : productLink, (html, id) => {
     const previous = oldPrices.get(id), current = newPrices.get(id);
-    if (!ids.includes(id) || typeof previous !== "string" || typeof current !== "string" || previous === current) return link;
-    const label = '<span class="recipe-record-product__price">' + (link.includes("recipe-editorial-product__link") ? "<strong>" : "");
-    return link.replace(label + renderPrice(previous), () => label + renderPrice(current));
+    if (!ids.includes(id) || typeof previous !== "string" || typeof current !== "string" || previous === current) return html;
+    if (/[<>]/.test(current)) return html;
+    if (detail) return html.replace(`<strong>${renderPrice(previous)}</strong>`, () => `<strong>${renderPrice(current)}</strong>`);
+    const label = '<span class="recipe-record-product__price">' + (html.includes("recipe-editorial-product__link") ? "<strong>" : "");
+    return html.replace(label + renderPrice(previous), () => label + renderPrice(current));
   });
   return expected !== before && expected === after;
 }
