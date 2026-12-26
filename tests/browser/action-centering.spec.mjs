@@ -111,3 +111,40 @@ test('homepage action controls keep their layout, full labels and first-line har
   await expect(page.locator('.afisha__frame')).toBeVisible();
   await testInfo.attach('visible-axis', { body: JSON.stringify(evidence, null, 2), contentType: 'application/json' });
 });
+
+// Include the painted pixels: a baseline probe plus the descender of Ц can
+// mask a raised label. Sample КАТАЛОГ, before the descending part of ЦЕНЫ.
+test.describe('catalog button on a high-density screen', () => {
+  test.use({ deviceScaleFactor: 2 });
+  test('the capitals have equal visible padding @hero-journal', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto('?audit=hero-button-ink');
+    const button = page.locator('.source-hero__actions > .source-button');
+    await page.evaluate(() => document.fonts.ready);
+    const png = await button.screenshot();
+    const margins = await page.evaluate(async data => {
+      const image = new Image();
+      image.src = 'data:image/png;base64,' + data;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      const { width, height } = image;
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      const { data: pixels } = ctx.getImageData(0, 0, width, height);
+      const rows = [];
+      for (let y = Math.floor(height / 4); y < height * .75; y++) {
+        for (let x = Math.floor(width / 4); x < width / 2; x++) {
+          if (pixels[(y * width + x) * 4] < 110) {
+            rows.push(y);
+            break;
+          }
+        }
+      }
+      return { top: rows[0], bottom: height - 1 - rows.at(-1), ink: rows.length };
+    }, png.toString('base64'));
+    expect(margins.ink).toBeGreaterThan(10);
+    expect(Math.abs(margins.top - margins.bottom), JSON.stringify(margins)).toBeLessThanOrEqual(2);
+  });
+});

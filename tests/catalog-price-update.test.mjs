@@ -11,6 +11,7 @@ const source = read(update.source).split("\n");
 const all = new Map(inventory.flatMap(category => category.items.map(product => [product.id, product])));
 const listed = new Map(catalog.flatMap(category => category.items.map(product => [product.id, product])));
 const newerPrices = new Map([
+  ["caviar-005", { previous: "4990 ₽/0,250 кг", current: "5990 ₽/0,250 кг" }],
   ["prepared-fish-009", { post: 705, previous: null, current: "990 ₽/кг" }],
   ["steaks-005", { post: 712, previous: "2990 ₽/кг", current: "3315 ₽/кг" }],
 ]);
@@ -37,8 +38,12 @@ test("every price row in Oleg's supplied list is accounted for once, including e
     if (newerPrice) {
       assert.equal(row.price, newerPrice.previous);
       assert.equal(product.price, newerPrice.current);
-      assert.equal(product.source, `https://t.me/kapitanseledkin/${newerPrice.post}`);
-      assert.match(read(`content/journal/${newerPrice.post}.html`), new RegExp(`\\b${rubles(product.price)}\\s+₽`));
+      if (newerPrice.post) {
+        assert.equal(product.source, `https://t.me/kapitanseledkin/${newerPrice.post}`);
+        assert.match(read(`content/journal/${newerPrice.post}.html`), new RegExp(`\\b${rubles(product.price)}\\s+₽`));
+      } else {
+        assert.equal(product.priceSource.confirmedBy, "user");
+      }
       assert.ok(listed.has(product.id));
     } else {
       assert.equal(product.price, row.price, `${row.name}: ${row.rawPrice}`);
@@ -68,6 +73,17 @@ test("every price row in Oleg's supplied list is accounted for once, including e
     assert.equal(listed.get(row.product).price, row.price);
     for (const link of Object.values(orderLinks(listed.get(row.product)))) {
       assert.ok(new URL(link).searchParams.get("text").includes(catalogPrice(row.price)));
+    }
+  }
+});
+
+test("all three 250 g red roe offers use the confirmed price in both ordering channels", () => {
+  for (const id of ["caviar-005", "coho-roe-2026", "trout-roe"]) {
+    const product = listed.get(id);
+    assert.equal(product.priceSource.confirmedBy, "user");
+    assert.equal(product.price, "5990 ₽/0,250 кг");
+    for (const link of Object.values(orderLinks(product))) {
+      assert.ok(new URL(link).searchParams.get("text").includes(catalogPrice(product.price)));
     }
   }
 });

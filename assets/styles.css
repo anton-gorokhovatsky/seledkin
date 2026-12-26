@@ -702,7 +702,8 @@ a.source-brand {
 }
 
 .source-hero__actions {
-  --control-label-offset: -0.06em;
+  /* Cap trim centres the uppercase label here. Ц extends below its baseline. */
+  --control-label-offset: 0em;
   display: flex;
   align-items: center;
   gap: 0.85rem;

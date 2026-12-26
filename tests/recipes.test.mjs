@@ -136,7 +136,7 @@ test("dinner collections and the fresh caviar price share catalog facts", () => 
     for (const selection of currentSelections(collection.products)) assert.ok(page.includes(catalogPrice(resolveProduct(selection).product.price)));
   }
   const trout = catalog.find(category => category.slug === "caviar").items.find(product => product.name === "Икра форели");
-  assert.equal(trout.price, "4990 ₽/0,250 кг");
+  assert.equal(trout.price, "5990 ₽/0,250 кг");
   assert.equal(trout.source, "https://t.me/kapitanseledkin/700");
   assert.ok(read("sitemap.xml").includes("https://ks.fish/recipes/"));
   assert.ok(read(".github/workflows/pages.yml").includes("pnpm run package:site"));

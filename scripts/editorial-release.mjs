@@ -15,6 +15,7 @@ function safeBody(html) {
       const value = a ?? b;
       if (closing) valid = false;
       else if (key === "class" && tag === "p") valid &&= value.split(/\s+/).every(name => ["journal-tags", "journal-source-signature", "journal-historical-contacts"].includes(name));
+      else if (key === "class" && tag === "span") valid &&= value === "journal-historical-price";
       else if (key === "href" && tag === "a") valid &&= /^(?:https?:\/\/|tel:|mailto:|#)/i.test(value);
       else if (key === "cite" && tag === "blockquote") valid &&= /^https?:\/\//i.test(value);
       else if (key === "rel" && tag === "a") valid &&= value.split(/\s+/).every(name => ["noopener", "noreferrer", "nofollow"].includes(name));

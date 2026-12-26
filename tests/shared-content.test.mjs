@@ -123,7 +123,16 @@ test("every story is shareable and preserves author text outside approved old co
     assert.ok(page.includes(`rel="canonical" href="https://ks.fish/${editorialPath(entry.id)}"`));
     assert.ok(page.includes(`property="og:image" content="https://ks.fish/assets/${entry.image}"`));
     assert.equal((page.match(/<h1\b/g) ?? []).length, 1);
-    const lines = entry.body.split("\n");
+    let displayedBody = entry.body;
+    if ([681, 700].includes(entry.id)) {
+      const archivedPrice = '<span class="journal-historical-price">Банка 250 г стоит 4 990 ₽.</span>';
+      assert.ok(entry.body.includes(archivedPrice));
+      assert.ok(!page.includes("4 990"));
+      assert.ok(page.includes("5 990 ₽ за 250 г"));
+      assert.ok(page.includes(`href="https://t.me/kapitanseledkin/${entry.id}"`));
+      displayedBody = entry.body.replace(archivedPrice + " ", "").replace(" " + archivedPrice, "");
+    }
+    const lines = displayedBody.split("\n");
     const contactStart = !!recipeForEntry(entry.id)
       ? lines.findIndex(line => /Заказы принимаются только|class="journal-historical-contacts"/.test(line)) : -1;
     const authorLines = contactStart < 0 ? lines : lines.slice(0, contactStart);

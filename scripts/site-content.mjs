@@ -323,7 +323,9 @@ ${prints}
 function journalBody(entry) {
   // Social hashtag rows are not site navigation. The archived source remains
   // unchanged; inline hashtags keep their words without the social prefix.
-  const body = entry.body.replace(/<p class="journal-source-signature">[\s\S]*?<\/p>/g, "").replace(/<p\b[^>]*>([\s\S]*?)<\/p>/g, (paragraph, content) => {
+  // Keep the original amount in the archive. The linked product shows today's price.
+  const body = entry.body.replace(/ ?<span class="journal-historical-price">[^<]+<\/span> ?/g, "")
+    .replace(/<p class="journal-source-signature">[\s\S]*?<\/p>/g, "").replace(/<p\b[^>]*>([\s\S]*?)<\/p>/g, (paragraph, content) => {
     const visible = plain(content.replace(/<[^>]*>/g, "")).trim();
     return /^(?:#[\p{L}\p{N}_]+\s*)+$/u.test(visible) ? "" : paragraph;
   }).split(/(<[^>]*>)/g).map(part => part.startsWith("<") ? part

@@ -23,12 +23,17 @@ const plain = text => text.replace(/<[^>]*>/g, "")
   .replace(/(\d)[ \u00a0\u202f]+%/g, "$1%")
   .replace(/[\s\u00a0\u202f]+/gu, " ").trim();
 
-test("every original editorial paragraph survives on its published page", () => {
+test("original editorial paragraphs retain the author’s wording outside the archived price", async () => {
   const paragraphs = [...(home + about + archive + journal).matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)].map(match => plain(match[1]));
   // The archive introduction and generated dates/platforms/record IDs are UI
   // metadata, not Oleg's paragraphs. Current prices are checked below.
   assert.equal(originals.length, 32);
-  for (const paragraph of originals) assert.ok(paragraphs.includes(plain(paragraph)), `Lost author paragraph: ${paragraph.slice(0, 80)}`);
+  const archived = plain(await read("content/journal/681.html"));
+  for (const paragraph of originals) {
+    const display = paragraph.replace("Банка 250 г стоит 4990 ₽. ", "");
+    if (display !== paragraph) assert.ok(archived.includes(plain(paragraph)));
+    assert.ok(paragraphs.includes(plain(display)), `Lost author paragraph: ${paragraph.slice(0, 80)}`);
+  }
   assert.match(home, /href="about\/"/);
   assert.match(home, /href="journal\/"/);
   assert.doesNotMatch(home, /<article\s+class="ship-log-entry/);
