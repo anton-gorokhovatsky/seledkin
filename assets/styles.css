@@ -5631,6 +5631,7 @@ a.site-menu__brand {
   @container afisha (max-width: 16rem) {
     .afisha .afisha__title { hyphens: manual; }
     .afisha__gallery figcaption { grid-template-columns: minmax(0, 1fr); }
+    .afisha__caption { overflow-wrap: anywhere; }
     .afisha__change { flex-wrap: wrap; }
   }
   @media (forced-colors: active) { .afisha { background: Canvas; color: CanvasText; } }
