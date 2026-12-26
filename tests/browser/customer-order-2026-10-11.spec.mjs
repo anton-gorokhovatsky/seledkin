@@ -84,13 +84,19 @@ test("equal order channels keep the same appearance in delivery, catalog, menu a
       await expect(phone).toHaveText("Позвонить");
       await expect(phone).toHaveAccessibleName("Позвонить в лавку: +7 916 675‑14‑52");
       expect(await styles('.delivery-source__actions a[href^="tel:"]')).toEqual(await styles('.source-footer__actions a[href^="tel:"]'));
-      const layout = await page.locator(".delivery-waybill__copy").evaluate(copy => ({
-        terms: [...copy.querySelectorAll(".delivery-source__lead, .delivery-waybill__charge, .delivery-source__terms")].map(term => term.getBoundingClientRect().left),
-        buttons: [...copy.querySelectorAll(".source-button")].map(button => button.getBoundingClientRect().toJSON()),
-      }));
-      expect(layout.terms).toHaveLength(3);
-      for (const left of layout.terms) expect(Math.abs(left - layout.buttons[0].left)).toBeLessThan(1);
-      for (const button of layout.buttons) expect(Math.abs(button.top - layout.buttons[0].top)).toBeLessThan(1);
+      // Exercise both versions of the receipt regardless of the runner's date.
+      for (const [day, expectedTerms] of [["2026-12-19", 3], ["2026-12-28", 1]]) {
+        await page.clock.setFixedTime(new Date(day + "T12:00:00Z"));
+        await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+        const copy = page.locator(".delivery-waybill__copy");
+        const terms = copy.locator(".delivery-source__lead:visible, .delivery-waybill__charge:visible, .delivery-source__terms:visible");
+        await expect(terms).toHaveCount(expectedTerms);
+        const buttons = await copy.locator(".source-button").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
+        for (const left of await terms.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().left))) {
+          expect(Math.abs(left - buttons[0].left)).toBeLessThan(1);
+        }
+        for (const button of buttons) expect(Math.abs(button.top - buttons[0].top)).toBeLessThan(1);
+      }
       expect(await styles(".source-footer__actions .source-button:not([href^='tel:'])")).toEqual(delivery);
       await page.getByRole("button", { name: "Открыть меню", exact: true }).click();
       expect(await styles(".site-menu__actions .source-button:not([href^='tel:'])")).toEqual(delivery);
