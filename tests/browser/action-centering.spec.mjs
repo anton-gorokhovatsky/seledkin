@@ -147,4 +147,49 @@ test.describe('catalog button on a high-density screen', () => {
     expect(margins.ink).toBeGreaterThan(10);
     expect(Math.abs(margins.top - margins.bottom), JSON.stringify(margins)).toBeLessThanOrEqual(2);
   });
+
+  test('both harpoons balance inside their circles after activation @control-optics', async ({ page }) => {
+    await page.setViewportSize({ width: 1512, height: 982 });
+    await page.goto('?audit=harpoon-ink');
+    const next = page.locator('[data-hero-journal-next]');
+    const previous = page.locator('[data-hero-journal-previous]');
+    await next.click();
+    await page.mouse.move(0, 0);
+    await expect(previous).toBeEnabled();
+    await expect(page.locator('[data-hero-journal-counter]')).toHaveText('2 из 5');
+    const axes = [];
+    for (const button of [previous, next]) {
+      const shot = await button.screenshot({ animations: 'disabled' });
+      const centre = await page.evaluate(async data => {
+        const image = new Image();
+        image.src = 'data:image/png;base64,' + data;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        const w = canvas.width = image.width, h = canvas.height = image.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(image, 0, 0);
+        const pixels = ctx.getImageData(0, 0, w, h).data;
+        // The middle strip excludes the rim. Weight the head, shaft and
+        // hook by contrast against the glass immediately above the mark.
+        const paper = pixels[(Math.floor(h / 4) * w + Math.floor(w / 2)) * 4];
+        let mass = 0, x = 0, y = 0;
+        for (let j = Math.floor(h / 4); j < h * .75; j++) {
+          for (let i = Math.floor(w / 5); i < w * .8; i++) {
+            const ink = Math.max(0, paper - pixels[(j * w + i) * 4] - 15);
+            mass += ink;
+            x += ink * (i + .5 - w / 2);
+            y += ink * (j + .5 - h / 2);
+          }
+        }
+        return { x: x / mass, y: y / mass, mass };
+      }, shot.toString('base64'));
+      expect(centre.mass).toBeGreaterThan(1000);
+      expect(Math.abs(centre.x), JSON.stringify(centre)).toBeLessThan(2);
+      expect(Math.abs(centre.y), JSON.stringify(centre)).toBeLessThan(2);
+      axes.push(centre.y);
+    }
+    expect(Math.abs(axes[0] - axes[1])).toBeLessThan(1.5);
+    await previous.click();
+    await expect(page.locator('[data-hero-journal-counter]')).toHaveText('1 из 5');
+  });
 });

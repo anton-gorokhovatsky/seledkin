@@ -353,12 +353,29 @@ function onlyHeroActionLabelOffset(before, after, selector) {
   return withoutOffset(before) === withoutOffset(after);
 }
 
+// Only move the lettering or the ink of a standalone harpoon. Changing the
+// button box, mixed text/icons, theme tokens or any other property is outside.
+function onlyControlOptics(before, after, selector) {
+  if (before || !after) return false;
+  const body = after.body.trim();
+  if (selector === "button > .harpoon-mark:only-child > use") {
+    return /^transform:\s*translate\(-[0-5]%,\s*-[0-5](?:\.\d)?%\);$/.test(body);
+  }
+  return selector === ".source-button__label,\n  .theme-toggle [data-theme-label],\n  .floating-menu__label"
+    && body === "transform: translateY(round(nearest, var(--control-label-offset), .5px));";
+}
+
 function cssTags(before, after, recipeSheet = false) {
   try {
     const oldRules = cssRules(before), newRules = cssRules(after), tags = new Set();
     for (const key of new Set([...oldRules.keys(), ...newRules.keys()])) {
       if (oldRules.get(key)?.body === newRules.get(key)?.body) continue;
-      for (const selector of (newRules.get(key) ?? oldRules.get(key)).selector.split(",")) {
+      const rule = newRules.get(key) ?? oldRules.get(key);
+      if (!recipeSheet && onlyControlOptics(oldRules.get(key), newRules.get(key), rule.selector)) {
+        tags.add("@control-optics");
+        continue;
+      }
+      for (const selector of rule.selector.split(",")) {
         const tag = onlyMenuEndPadding(oldRules.get(key), newRules.get(key), selector) ? "@navigation"
           : onlyEditorialLinkAlignment(oldRules.get(key), newRules.get(key), selector) ? "@editorial-links"
           : onlyRecipeCaptionWrapping(oldRules.get(key), newRules.get(key), selector) ? "@recipes"

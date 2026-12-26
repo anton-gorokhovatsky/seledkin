@@ -245,7 +245,7 @@ test("section headings retain their text line and footer channels follow their p
   }
 });
 
-test("button labels remain centred and fit every page and open menu", async ({ page }) => {
+test("button labels remain centred and fit every page and open menu @control-optics", async ({ page }) => {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     for (const route of ["", "catalog/", "about/", "journal/", "journal/698/", "journal/683/", "404.html"]) {

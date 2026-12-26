@@ -50,7 +50,7 @@ test("a wrapped homepage product keeps the price on its first line and the leade
   }
 });
 
-test("harpoons scale with adjacent text across pages and retain usable control targets @navigation", async ({ page }, testInfo) => {
+test("harpoons scale with adjacent text across pages and retain usable control targets @navigation @control-optics", async ({ page }, testInfo) => {
   for (const width of [1440, 390]) for (const route of ["catalog/?category=caviar", "", "recipes/", "journal/", "journal/702/", "404.html"]) {
     await page.setViewportSize({ width, height:900 });
     await page.goto(`${route}${route.includes("?") ? "&" : "?"}audit=harpoon-scale`);

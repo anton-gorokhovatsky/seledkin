@@ -525,3 +525,17 @@ test('the homepage action optical offset keeps its exact component gate', () => 
     assert.equal(classifyRelease([{ ...css, after: changed }]), 'full');
   }
 });
+
+test("only the shared label and standalone harpoon ink can use the button optics checks", () => {
+  const icon = 'button > .harpoon-mark:only-child > use { transform: translate(-4%, -4.5%); }';
+  const labels = '.source-button__label,\n  .theme-toggle [data-theme-label],\n  .floating-menu__label';
+  const trim = `@supports (transform: translateY(round(nearest, 1em, .5px))) { ${labels} { transform: translateY(round(nearest, var(--control-label-offset), .5px)); } }`;
+  const css = { path: "assets/styles.css", before: ".kept { color: red; }" };
+  const change = after => selectReleaseChecks([{ ...css, after: css.before + after }]);
+  assert.deepEqual(change(icon + trim), { scope: "scoped", grep: "@control-optics" });
+  for (const other of [icon.replace(":only-child", ""), icon.replace("-4%", "-40%"),
+    icon.replace("4.5%);", "4.5%); width: 3em;"), trim.replace(".5px));", "1em));"),
+    trim.replace(".floating-menu__label", "body"), icon + " :root { --ink: blue; }"]) {
+    assert.equal(change(other).scope, "full");
+  }
+});
