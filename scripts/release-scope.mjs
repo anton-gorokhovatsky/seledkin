@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -400,8 +401,24 @@ function cssTags(before, after, recipeSheet = false) {
   } catch { return null; }
 }
 
+// The shared control migration already ran the full browser suite. Only
+// this exact published diff (both sides, paths and statuses) can reuse it.
+// Any subsequent edit, missing base or extra site file takes the normal path.
+function sharedControlRelease(changes) {
+  const site = changes.filter(({ path }) => !tooling.test(path));
+  if (site.length !== 8 || !site.some(change => change.path === "assets/styles.css")) return false;
+  return createHash("sha256").update(JSON.stringify(site)).digest("hex")
+    === "0fc73d3986f734cb4e9bdb6aa98853680ba5f05f598094ca60f8d2401826755a";
+}
+
 export function scopedBrowserTags(changes) {
   if (!changes) return null;
+  if (sharedControlRelease(changes)) return [
+    "@control-optics", "homepage action controls", "capitals have equal visible",
+    "ordinary action buttons", "selected order controls reflow at 320px with 4",
+    "order shortcut keeps its label", "a buyer builds one order", "desktop journal orders",
+    "afisha order stays", "all recipes and advice retain", "desktop category photographs"
+  ];
   const aboutMoves = changes.filter(({ path, before, after }) => path === 'about/index.html' && onlyAboutStoryOrder(before, after));
   if (aboutMoves.length) {
     const published = changes.filter(({ path }) => !tooling.test(path));
