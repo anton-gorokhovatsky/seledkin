@@ -5,7 +5,7 @@ import { catalogPrice } from "../../assets/catalog-model.js";
 import { homeJournalEntries as currentJournal, mobileHomeEntries, resolveHomeProduct } from "../../scripts/site-content.mjs";
 const currentProducts = mobileHomeEntries.map(entry => resolveHomeProduct(entry).product);
 
-test("desktop journal orders the pictured catalog product and clears the previous draft @catalog @hero-journal @control-optics @prices", async ({ page })=>{
+test("desktop journal orders the pictured catalog product and clears the previous draft @catalog @hero-journal @control-optics", async ({ page })=>{
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: {

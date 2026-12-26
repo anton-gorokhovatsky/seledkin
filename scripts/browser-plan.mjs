@@ -20,7 +20,26 @@ export function browserPlan({ scope, browser_grep, typography_pages = [], price_
   for (const tag of browser_grep.split("|").filter(Boolean)) {
     if (!words.has(tag)) throw new Error(`No Playwright tests found for ${tag}`);
   }
+  verifyFocusedSuite(listing, browser_grep, price_ids);
   return { browser_count: total, browser_shards: shardsFor(total, scope) };
+}
+
+// Check the actual selection without truncating it. Mixed releases have
+// their own suites and must be allowed to run more scenarios.
+export function verifyFocusedSuite(listing, grep, ids) {
+  const tags = grep.split("|");
+  if (!tags.every(tag => tag === "@prices" || tag === "@hero-actions")) return;
+  if (tags.includes("@prices") && !ids.length) throw new Error("Missing changed product IDs");
+  const perBrowser = (tags.includes("@prices") ? ids.length : 0) + (tags.includes("@hero-actions") ? 2 : 0);
+  for (const browser of ["chromium", "webkit"]) {
+    const tests = listing.split("\n").filter(line => line.trimStart().startsWith(`[${browser}] `));
+    for (const tag of tags) {
+      const expected = tag === "@prices" ? ids.length : 2;
+      const actual = tests.filter(line => line.split(/\s+/).includes(tag)).length;
+      if (actual !== expected) throw new Error(`${browser} ${tag}: expected ${expected} tests, found ${actual}`);
+    }
+    if (tests.length !== perBrowser) throw new Error(`${browser}: expected ${perBrowser} focused tests, found ${tests.length}`);
+  }
 }
 
 export function shardsFor(total, scope) {

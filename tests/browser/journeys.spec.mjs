@@ -27,7 +27,7 @@ async function noOverflow(page, scenario = "") {
   expect(overflow.width, `${scenario}: ${JSON.stringify(overflow.elements)}`).toBeLessThanOrEqual(1);
 }
 
-test("prices and product-specific order links survive unavailable JavaScript @catalog @prices", async ({ browser, baseURL }) => {
+test("prices and product-specific order links survive unavailable JavaScript @catalog", async ({ browser, baseURL }) => {
   for (const mode of ["disabled", "failed-module"]) {
     const context = await browser.newContext({ javaScriptEnabled: mode !== "disabled", viewport: { width: 390, height: 844 } });
     await context.route("https://mc.yandex.ru/**", route => route.abort());
@@ -406,7 +406,7 @@ test("320px reflow, enlarged text, custom spacing and contrast retain controls",
 });
 
 
-test("a photographed product opens its own catalog position, price and order @afisha @prices", async ({ page }) => {
+test("a photographed product opens its own catalog position, price and order @afisha", async ({ page }) => {
   await page.goto("");
   const frame = page.locator(".afisha__frame");
   const expected = afishaProducts.map(product => product.name);

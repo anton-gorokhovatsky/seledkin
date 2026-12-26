@@ -411,7 +411,7 @@ function cssTags(before, after, recipeSheet = false) {
         const tag = onlyMenuEndPadding(oldRules.get(key), newRules.get(key), selector) ? "@navigation"
           : onlyEditorialLinkAlignment(oldRules.get(key), newRules.get(key), selector) ? "@editorial-links"
           : onlyRecipeCaptionWrapping(oldRules.get(key), newRules.get(key), selector) ? "@recipes"
-          : onlyHeroActionLabelOffset(oldRules.get(key), newRules.get(key), selector) ? "@hero-journal"
+          : onlyHeroActionLabelOffset(oldRules.get(key), newRules.get(key), selector) ? "@hero-actions"
           : /^\s*\.delivery-waybill__(?:price(?:\s+span)?|notice(?:\[hidden\]|\s+(?:h3|p))?|regular:not\(\[hidden\]\))\s*$/.test(selector) ? "@delivery"
           : /^\s*\.source-footer__(?:base|credit|legal)(?=[\s>.#[:]|$)/.test(selector) ? "@signature"
           : /^\s*\.source-footer__(?:content|details|portrait|postscript|channels)(?=[\s>.#[:]|$)/.test(selector) ? "@footer"
@@ -453,7 +453,7 @@ export function scopedBrowserTags(changes, explain = () => {}) {
       continue;
     }
     if (prices.length && (path === "recipes/index.html" || path === "index.html" || /^(recipes|journal)\/\d+\/index\.html$/.test(path))
-      && onlyLinkedPrices({ path, before, after }, catalogChange)) continue;
+      && onlyLinkedPrices({ path, before, after }, catalogChange, changes)) continue;
     if (/\.(?:js|html)$/.test(path) && before != null && after != null && resourceVersions(before) === resourceVersions(after)) {
       continue;
     } else if (path === "assets/styles.css") {
@@ -543,7 +543,27 @@ export function catalogPriceIds(changes) {
   return amounts.size === 0 && expected !== page.before && expected === page.after ? ids : [];
 }
 
-function onlyLinkedPrices({ path, before, after }, catalogChange) {
+// A price update can also archive the old amount in the original journal
+// text. Require the exact source wrapper and reproduce the public removal.
+function onlyArchivedPrice(path, changes, previousPrices, expected, after) {
+  const id = path.match(/^journal\/(\d+)\/index\.html$/)?.[1];
+  if (!id) return false;
+  const source = changes.find(change => change.path === `content/journal/${id}.html`);
+  if (!source?.before || !source.after) return false;
+  const body = expected.match(/<div class="ship-log-entry__body">[\s\S]*?<\/div>/)?.[0];
+  for (const price of previousPrices) {
+    const [amount, pack] = price.split(" за ");
+    if (!pack) continue;
+    const phrase = `Банка ${pack} стоит ${amount}.`;
+    const archived = `<span class="journal-historical-price">${phrase}</span>`;
+    if (!body?.includes(phrase) || source.before.replace(phrase, archived) !== source.after) continue;
+    const parts = expected.split(phrase);
+    if (parts.length === 2 && parts[0].replace(/ $/, "") + parts[1].replace(/^ /, "") === after) return true;
+  }
+  return false;
+}
+
+function onlyLinkedPrices({ path, before, after }, catalogChange, changes = []) {
   if (!before || !after || !catalogChange) return false;
   const ids = catalogDataChanges(catalogChange.before, catalogChange.after);
   if (!ids?.length || JSON.stringify(before.match(activeContent)) !== JSON.stringify(after.match(activeContent))) return false;
@@ -558,17 +578,21 @@ function onlyLinkedPrices({ path, before, after }, catalogChange) {
   const productLink = /<a class="recipe-record-product(?: recipe-editorial-product__link)?" data-recipe-id="[\w-]+" href="\.\.\/catalog\/\?product=([a-z\d-]+)#product-\1">[\s\S]*?<\/a>/g;
   const preview = /<h4><a href="catalog\/\?product=([a-z\d-]+)#product-\1"><span class="catalog-product-name">[^<]+<\/span><\/a><\/h4><strong>[^<]+<\/strong>/g;
   const directoryCard = /<article class="meal-product">\s*<h4><a href="\.\.\/catalog\/\?product=([a-z\d-]+)#product-\1">[^<]+<\/a><\/h4>\s*(?:<p>[^<]+<\/p>\s*)?<strong>[^<]+<\/strong>\s*<\/article>/g;
+  const previousPrices = new Set();
   const replacePrice = (html, id) => {
     const previous = oldPrices.get(id)?.[3], current = newPrices.get(id)?.[3];
     if (!ids.includes(id) || typeof previous !== "string" || typeof current !== "string" || previous === current) return html;
     if (/[<>]/.test(current)) return html;
-    if (!html.startsWith("<a ")) return html.replace(`<strong>${catalogPrice(previous)}</strong>`, () => `<strong>${catalogPrice(current)}</strong>`);
+    if (!html.startsWith("<a ")) return html.replace(`<strong>${catalogPrice(previous)}</strong>`, () => {
+      previousPrices.add(catalogPrice(previous));
+      return `<strong>${catalogPrice(current)}</strong>`;
+    });
     const label = '<span class="recipe-record-product__price">' + (html.includes("recipe-editorial-product__link") ? "<strong>" : "");
     return html.replace(label + renderPrice(previous), () => label + renderPrice(current));
   };
   const expected = detail ? before.replace(path === "index.html" ? preview : card, replacePrice)
     : before.replace(productLink, replacePrice).replace(directoryCard, replacePrice);
-  return expected !== before && expected === after;
+  return expected !== before && (expected === after || onlyArchivedPrice(path, changes, previousPrices, expected, after));
 }
 
 function retiredPhotoChanges(changes) {
@@ -629,7 +653,7 @@ export function selectReleaseChecks(changes, requested = "auto") {
   // A manual editorial request never widens the collected test set or bypasses
   // content-only boundaries. Mixed/runtime changes retain their normal scope.
   const scope = requested === "full" ? "full" : classifyRelease(changes);
-  if (requested === "browser-check" && scope === "none") return { scope: "browser-check", grep: "@control-optics|@prices|@assortment-photo" };
+  if (requested === "browser-check" && scope === "none") return { scope: "browser-check", grep: "@hero-actions|@prices" };
   if (requested === "editorial" && scope === "none") return { scope: "editorial-check", grep: "" };
   return { scope, grep: scope === "scoped" ? scopedBrowserTags(changes).join("|") : "" };
 }
@@ -648,7 +672,9 @@ export function releasePlan(changes, requested = "auto") {
     editorial_ids: ids, scope, code_checks_required: codeChecks, publish_required: shouldPublish(scope, requested),
     browser_required: ["full", "editorial", "editorial-check", "browser-check", "typography", "scoped"].includes(scope),
     browser_grep: scope === "typography" ? "@typography" : grep, typography_pages: pages,
-    price_ids: scope === "full" || hasTag("@prices") ? catalogPriceIds(changes) : [],
+    // Only the no-change rehearsal uses examples. A release always takes IDs from the diff.
+    price_ids: scope === "browser-check" ? ["caviar-005", "coho-roe-2026", "trout-roe"]
+      : scope === "full" || hasTag("@prices") ? catalogPriceIds(changes) : [],
   };
 }
 

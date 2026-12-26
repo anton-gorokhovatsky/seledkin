@@ -2,8 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { catalog, inventory } from "../assets/catalog-data.js";
-import { catalogPrice, orderLinks, restoreOrderKeys } from "../assets/catalog-model.js";
+import { expectedOrderItem, orderItemFromLink } from "./helpers/catalog.mjs";
+import { orderLinks, restoreOrderKeys } from "../assets/catalog-model.js";
 import { recipes, currentSelections, resolveProduct, editorialPath } from "../scripts/recipe-content.mjs";
+
+function verifyOrderLinks(product) {
+  const links = orderLinks(product);
+  for (const channel of ["telegram", "whatsapp"]) {
+    assert.equal(orderItemFromLink(links[channel]), expectedOrderItem(product), `${product.id} in ${channel}`);
+  }
+}
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const update = JSON.parse(read("content/prices/oleg-2026-10-21.json"));
@@ -55,9 +63,7 @@ test("every price row in Oleg's supplied list is accounted for once, including e
       if (!newerPrice) assert.equal(rubles(product.price), rubles(row.rawPrice), row.name);
       const sourcePortion = portion(row.rawPrice);
       if (sourcePortion) assert.deepEqual(portion(product.price), sourcePortion, row.name);
-      for (const link of Object.values(orderLinks(product))) {
-        assert.ok(new URL(link).searchParams.get("text").includes(catalogPrice(product.price)));
-      }
+      verifyOrderLinks(product);
     }
   }
   const sprats = update.rows.filter(row => /Шпроты/u.test(row.name));
@@ -71,9 +77,7 @@ test("every price row in Oleg's supplied list is accounted for once, including e
     assert.equal(source[row.line - 1], row.raw);
     assert.equal(row.confirmedBy, "user");
     assert.equal(listed.get(row.product).price, row.price);
-    for (const link of Object.values(orderLinks(listed.get(row.product)))) {
-      assert.ok(new URL(link).searchParams.get("text").includes(catalogPrice(row.price)));
-    }
+    verifyOrderLinks(listed.get(row.product));
   }
 });
 
@@ -82,8 +86,15 @@ test("all three 250 g red roe offers use the confirmed price in both ordering ch
     const product = listed.get(id);
     assert.equal(product.priceSource.confirmedBy, "user");
     assert.equal(product.price, "5990 ₽/0,250 кг");
-    for (const link of Object.values(orderLinks(product))) {
-      assert.ok(new URL(link).searchParams.get("text").includes(catalogPrice(product.price)));
+    verifyOrderLinks(product);
+  }
+});
+
+test("an order for a different product at the same price is distinguishable in either messenger", () => {
+  const trout = listed.get("trout-roe"), coho = listed.get("coho-roe-2026");
+  for (const other of [{ ...trout, name: coho.name }, { ...trout, description: coho.description }]) {
+    for (const link of Object.values(orderLinks(other))) {
+      assert.notEqual(orderItemFromLink(link), expectedOrderItem(trout));
     }
   }
 });

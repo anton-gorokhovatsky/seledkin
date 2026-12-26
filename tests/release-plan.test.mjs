@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { browserPlan, shardsFor } from "../scripts/browser-plan.mjs";
+import { browserPlan, shardsFor, verifyFocusedSuite } from "../scripts/browser-plan.mjs";
 import { pushedMain } from "../scripts/preview-release.mjs";
 import { releasePlan, scopedBrowserTags } from "../scripts/release-scope.mjs";
 
@@ -40,6 +40,50 @@ test("only exact amounts in matching products and both messages select the price
   assert.deepEqual(releasePlan(update, "full").price_ids, ["roe"]);
 });
 
+test("three price changes plus only the homepage label offset select five cases per browser", () => {
+  const ids = ["roe", "roe-b", "roe-c"];
+  const three = render => amount => ids.map(id => render(amount).replaceAll("roe", id)).join("");
+  const prices = [change(data.path, three(row)), change(catalog.path, three(card))];
+  const before = ".source-hero__actions{--control-label-offset:-0.06em;display:flex;}";
+  const css = { path: "assets/styles.css", before, after: before.replace("-0.06em", "0em") };
+  const plan = releasePlan([...prices, css, reference]);
+  assert.equal(plan.scope, "scoped");
+  assert.equal(plan.browser_grep, "@hero-actions|@prices");
+  assert.deepEqual(plan.price_ids, ids);
+  assert.ok(plan.code_checks_required && plan.publish_required);
+  const cases = ["@hero-actions", "@hero-actions", ...ids.map(() => "@prices")];
+  const listing = ["chromium", "webkit"].flatMap(browser => cases.map(tag => `  [${browser}] › example ${tag}`)).join("\n");
+  verifyFocusedSuite(listing, plan.browser_grep, ids);
+  assert.throws(() => verifyFocusedSuite(listing, plan.browser_grep, []), /Missing changed/);
+  assert.throws(() => verifyFocusedSuite(listing.replace("@hero-actions", "@journal"), plan.browser_grep, ids), /chromium @hero-actions/);
+  assert.throws(() => verifyFocusedSuite(listing + "\n  [webkit] › unrelated @prices", plan.browser_grep, ids), /webkit @prices/);
+  assert.throws(() => verifyFocusedSuite(listing + "\n  [webkit] › unrelated @prices-extra", plan.browser_grep, ids), /5 focused tests/);
+  for (const [region, tag] of [["mobile-hero", "@afisha"], ["journal-hero-products", "@hero-journal"]]) {
+    const hero = change("index.html", amount => `<!-- shared:${region}:start -->${price(amount)}<!-- shared:${region}:end -->`);
+    const expanded = releasePlan([...prices, css, hero]);
+    assert.deepEqual(expanded.browser_grep.split("|"), ["@hero-actions", "@prices", tag].sort());
+  }
+});
+
+test("only archiving a linked previous price can accompany a price update without journal tests", () => {
+  const phrase = "Банка 250 г стоит 490 ₽.";
+  const source = { path: "content/journal/20.html", before: `<p>Икра. ${phrase}</p>`,
+    after: `<p>Икра. <span class="journal-historical-price">${phrase}</span></p>` };
+  const page = (body, amount) => `<main><div class="ship-log-entry__body">${body}</div>${linked(amount)}</main>`;
+  const journal = { path: "journal/20/index.html", before: page(source.before, 490), after: page("<p>Икра.</p>", 590) };
+  const plan = (...other) => releasePlan([data, catalog, ...other]).browser_grep;
+  assert.equal(plan(source, journal), "@prices");
+  assert.equal(plan(journal), "@journal|@prices");
+  assert.equal(plan({ ...source, after: source.after.replace("490", "480") }, journal), "@journal|@prices");
+  assert.equal(plan(source, { ...journal, after: journal.after.replace("Икра.", "Рыба.") }), "@journal|@prices");
+  assert.equal(plan(source, { ...journal, after: page("<p>Икра.</p>", 490) }), "@journal|@prices");
+  for (const other of ["Банка 125 г стоит 490 ₽.", "Банка 250 г стоит 500 ₽.", "Старая подпись."]) {
+    const before = source.before.replace(phrase, other);
+    assert.equal(plan({ ...source, before, after: source.after.replace(phrase, other) },
+      { ...journal, before: page(before, 490) }), "@journal|@prices");
+  }
+});
+
 test("repeated optical adjustments have a component gate and compose with prices", () => {
   const before = `:where(.source-button, .floating-menu, .theme-toggle) { --control-label-offset: 0.04em; }
 button > .harpoon-mark:only-child > use { transform: translate(-4%, -4.5%); }`;
@@ -75,6 +119,9 @@ test("one build is checked in bounded groups, no browser job for unchanged site 
 test("manual browser rehearsal never deploys or narrows real public changes", () => {
   const rehearsal = releasePlan([], "browser-check");
   assert.equal(rehearsal.scope, "browser-check");
+  assert.equal(rehearsal.browser_grep, "@hero-actions|@prices");
+  assert.equal(rehearsal.price_ids.length, 3);
+  assert.deepEqual(releasePlan([data, catalog], "browser-check").price_ids, ["roe"]);
   assert.ok(rehearsal.browser_required && !rehearsal.publish_required);
   for (const changes of [null, [{ path: "assets/mixed.js" }], [data, catalog]]) {
     const plan = releasePlan(changes, "browser-check");
