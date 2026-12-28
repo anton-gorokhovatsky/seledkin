@@ -393,6 +393,28 @@ test("matching delivery terms on the homepage and catalog select only their shar
   assert.equal(classifyRelease([{ ...home, after: home.after.replace("<p data-shop-delivery-paused", '<p onclick="alert(1)" data-shop-delivery-paused') }, catalog]), "full");
 });
 
+test("the delivery schedule can toggle just the invitation in each shared footer", () => {
+  const footer = '<footer class="source-footer"><p class="source-footer__lead">Можно приехать или заказать доставку.</p></footer>';
+  const dates = 'data-shop-delivery-through="2026-12-20" hidden';
+  const scheduled = footer.replace(" или заказать доставку", `<span ${dates}> или заказать доставку</span>`);
+  const page = { path: "about/index.html", before: footer, after: scheduled };
+  const expected = { scope: "scoped", grep: "@delivery" };
+  assert.deepEqual(selectReleaseChecks([page]), expected);
+  const resume = html => html.replaceAll(" hidden", ' data-shop-delivery-resumes="2027-01-08" hidden');
+  const changes = [["index.html", "delivery-terms"], ["catalog/index.html", "delivery-summary"]].map(([path, name]) => {
+    const before = `<!-- shared:${name}:start --><span ${dates}>Доставка</span><!-- shared:${name}:end -->${scheduled}`;
+    return { path, before, after: resume(before) };
+  });
+  assert.deepEqual(selectReleaseChecks([...changes, { ...page, before: scheduled, after: resume(scheduled) }]), expected);
+  for (const after of [
+    scheduled.replace("приехать", "позвонить"),
+    scheduled.replace(" hidden", ' onclick="run()" hidden'),
+    scheduled.replace("доставку", "такси"),
+    "<main>Изменили и страницу</main>" + scheduled,
+  ]) assert.equal(classifyRelease([{ ...page, after }]), "full");
+  assert.equal(classifyRelease([{ ...changes[0], after: changes[0].after + "<script>run()</script>" }]), "full");
+});
+
 test("shared tokens, mixed selectors, moved rules and unknown modules retain the full gate", () => {
   for (const [before, after] of [
     [':root{--ink:black}', ':root{--ink:blue}'],

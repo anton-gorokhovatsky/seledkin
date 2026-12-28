@@ -85,13 +85,14 @@ function renderHolidayDeliveryNotice({ lastDeliveryDay, courierThrough }) {
             </aside>`;
 }
 
+const deliverySchedule = holidayDelivery
+  ? ` data-shop-delivery-through="${holidayDelivery.lastDeliveryDay}"${holidayDelivery.resumesOn ? ` data-shop-delivery-resumes="${holidayDelivery.resumesOn}"` : ""} hidden`
+  : "";
+
 export function renderDelivery(view) {
   const { area, priceRub, timing, minimumOrderRub } = site.delivery;
   const price = text(`${priceRub} ₽`);
   const paused = "Доставка лавки временно приостановлена.";
-  const schedule = holidayDelivery
-    ? ` data-shop-delivery-through="${holidayDelivery.lastDeliveryDay}"${holidayDelivery.resumesOn ? ` data-shop-delivery-resumes="${holidayDelivery.resumesOn}"` : ""} hidden`
-    : "";
   if (view === "waybill") {
     const terms = `<p class="delivery-source__lead">${text("Мы доставляем нашу продукцию домой или в офис")} <em>${text(`${timing[0].toLowerCase()}${timing.slice(1)}.`)}</em></p>
             <div class="delivery-waybill__charge">
@@ -102,7 +103,7 @@ export function renderDelivery(view) {
     ? "Минимальной суммы заказа нет, это удобно."
     : `Минимальная сумма заказа — ${text(`${minimumOrderRub} ₽`)}.`}</p>`;
     return holidayDelivery ? `${renderHolidayDeliveryNotice(holidayDelivery)}
-            <div class="delivery-waybill__regular"${schedule}>
+            <div class="delivery-waybill__regular"${deliverySchedule}>
 ${terms}
             </div>
             <p class="delivery-source__terms" data-shop-delivery-paused hidden>${paused}</p>` : terms;
@@ -113,7 +114,7 @@ ${terms}
   const summary = `Доставка по Москве ${text(area)} — ${price}, ${minimumOrderRub === 0
     ? "без минимальной суммы заказа."
     : `от ${text(`${minimumOrderRub} ₽`)} за заказ.`}`;
-  return holidayDelivery ? `<span${schedule}>${summary}</span><span data-shop-delivery-paused hidden>${paused}</span>` : summary;
+  return holidayDelivery ? `<span${deliverySchedule}>${summary}</span><span data-shop-delivery-paused hidden>${paused}</span>` : summary;
 }
 
 export function renderPricePreview() {
@@ -209,6 +210,7 @@ export function renderFooter(page, root) {
 ${routeLinks(page, root, false)}
     </nav>`;
   return `${fallback}\n${template("footer", {
+    deliverySchedule,
     root, footerId: page === "catalog" ? "catalog-footer-title" : "footer-title",
     regularHours: `Каждый день с ${store.hours.open} до ${store.hours.close}`,
     footerAddress: `<span class="source-footer__address">${street}.</span> <span class="source-footer__directions">${metroDirections}</span>`,

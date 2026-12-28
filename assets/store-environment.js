@@ -14,7 +14,8 @@ const hoursLabels = [
   .filter(Boolean).map(node => ({ node, regular: node.data }));
 const deliveryNotice = document.querySelector(".delivery-waybill__notice");
 const deliveryThrough = deliveryNotice?.querySelector("[data-delivery-through]")?.dateTime;
-const shopDelivery = document.querySelector("[data-shop-delivery-through]");
+const deliveryOffers = document.querySelectorAll("[data-shop-delivery-through]");
+const deliverySchedule = deliveryOffers[0]?.dataset;
 const deliveryPaused = document.querySelector("[data-shop-delivery-paused]");
 let timer, displayedDate;
 
@@ -23,14 +24,14 @@ function update() {
   if (document.hidden) return;
   const now = new Date();
   const today = storeClock(now)?.date;
-  if (deliveryThrough || shopDelivery) {
-    const resumes = shopDelivery?.dataset.shopDeliveryResumes;
+  if (deliveryThrough || deliverySchedule) {
+    const resumes = deliverySchedule?.shopDeliveryResumes;
     const resumed = Boolean(today && resumes && today >= resumes);
     const showNotice = Boolean(today && deliveryThrough && today <= deliveryThrough && !resumed);
     if (deliveryNotice) deliveryNotice.hidden = !showNotice;
-    if (shopDelivery) {
-      const paused = Boolean(today && today > shopDelivery.dataset.shopDeliveryThrough && !resumed);
-      shopDelivery.hidden = !today || paused;
+    if (deliverySchedule) {
+      const paused = Boolean(today && today > deliverySchedule.shopDeliveryThrough && !resumed);
+      for (const offer of deliveryOffers) offer.hidden = !today || paused;
       if (deliveryPaused) deliveryPaused.hidden = !paused || showNotice;
     }
   }

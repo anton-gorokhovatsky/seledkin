@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
 
 test.use({ timezoneId: "Pacific/Honolulu", reducedMotion: "no-preference" });
@@ -85,31 +86,55 @@ test("shop delivery terms pause after the last Moscow day across both pages @del
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.install({ time: new Date("2026-12-20T20:59:50Z") });
   await page.clock.pauseAt(new Date("2026-12-20T20:59:58Z"));
-  const terms = page.locator("[data-shop-delivery-through]");
+  const terms = page.locator("main [data-shop-delivery-through]");
+  const invitation = page.locator(".source-footer__lead");
+  const visit = "Можно приехать за рыбой и деликатесами";
+  const checkInvitation = active => expect(invitation).toContainText(
+    active ? `${visit} или заказать доставку.` : `${visit}.`, { useInnerText: true });
   const paused = page.locator("[data-shop-delivery-paused]");
+  await page.goto("about/?audit=delivery-pause");
+  await checkInvitation(true);
   await page.goto("catalog/?audit=delivery-pause");
   await expect(terms).toBeVisible();
   await expect(terms).toContainText("490 ₽");
+  await checkInvitation(true);
   await page.goto("?audit=delivery-pause#delivery");
   await expect(terms).toBeVisible();
   await expect(terms).toContainText("в течение двух часов");
+  await checkInvitation(true);
   await page.clock.fastForward(2_100);
   await expect(terms).toBeHidden();
+  await checkInvitation(false);
   await expect(page.locator(".delivery-waybill__notice")).toBeVisible();
   await expect(page.locator("#delivery-order a[href^='tel:']")).toBeVisible();
   await page.goto("catalog/?audit=delivery-pause");
   await expect(terms).toBeHidden();
   await expect(paused).toBeVisible();
-  await page.clock.fastForward(17 * 86_400_000);
+  await checkInvitation(false);
+  const { resumesOn } = JSON.parse(readFileSync(new URL("../../content/site.json", import.meta.url), "utf8")).delivery.holiday;
+  const offers = page.locator("[data-shop-delivery-through]");
+  expect(await offers.evaluateAll(nodes => nodes.map(node => node.getAttribute("data-shop-delivery-resumes"))))
+    .toEqual([resumesOn, resumesOn]);
+  const returnDate = resumesOn ?? "2027-01-08";
+  const midnight = Date.parse(`${returnDate}T00:00:00+03:00`);
+  await page.clock.fastForward(midnight - 2_000 - await page.evaluate(() => Date.now()));
   await expect(terms).toBeHidden();
   await expect(paused).toBeVisible();
-  await terms.evaluate(node => { node.dataset.shopDeliveryResumes = "2027-01-08"; });
-  await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
-  await expect(terms).toBeHidden();
-  await expect(paused).toBeVisible();
-  await page.clock.fastForward(86_400_000);
+  await checkInvitation(false);
+  // Only simulate the return when the shop hasn't announced a date yet.
+  if (!resumesOn) {
+    await offers.evaluateAll((nodes, date) => {
+      for (const node of nodes) node.dataset.shopDeliveryResumes = date;
+    }, returnDate);
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    await expect(terms).toBeHidden();
+    await expect(paused).toBeVisible();
+    await checkInvitation(false);
+  }
+  await page.clock.fastForward(2_100);
   await expect(terms).toBeVisible();
   await expect(paused).toBeHidden();
+  await checkInvitation(true);
 });
 
 test("sunlight shares one state between the hero and menu, below their text @store-environment", async ({ page }) => {

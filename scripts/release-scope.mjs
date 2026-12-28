@@ -265,6 +265,20 @@ const componentScripts = {
   "catalog/catalog.js": ["@catalog"],
 };
 
+// The same schedule can change both the footer invitation and the delivery
+// terms. Unwrap only the exact suffix, preserving all other text and markup.
+function onlyFooterDelivery(path, before, after) {
+  const footer = /<footer class="source-footer"[^>]*>[\s\S]*?<\/footer>/;
+  const lead = /<p class="source-footer__lead">[\s\S]*?<\/p>/;
+  const offer = /<span(?: data-shop-delivery-through="\d{4}-\d{2}-\d{2}"(?: data-shop-delivery-resumes="\d{4}-\d{2}-\d{2}")? hidden)?>( или заказать доставку)<\/span>\.(?=\s*<\/p>)/;
+  const unwrap = html => html.replace(footer, block => block.replace(lead, text => text.replace(offer, "$1.")));
+  const oldHtml = unwrap(before), newHtml = unwrap(after);
+  if (oldHtml === before && newHtml === after) return false;
+  if (oldHtml === newHtml) return true;
+  if (path === "index.html") return onlyDeliveryMarkup(oldHtml, newHtml, "delivery-terms");
+  return path === "catalog/index.html" && onlyDeliveryMarkup(oldHtml, newHtml, "delivery-summary");
+}
+
 function onlyFooterLayout(before, after) {
   const region = /<!-- shared:footer:start -->[\s\S]*?<!-- shared:footer:end -->|<footer\b[^>]*class="source-footer"[^>]*>[\s\S]*?<\/footer>/g;
   const oldRegions = before.match(region), newRegions = after.match(region);
@@ -519,6 +533,7 @@ export function scopedBrowserTags(changes, explain = () => {}) {
       if (onlyNamedLinkGroups(path, oldHtml, newHtml)) { tags.add("@link-groups"); continue; }
       if (onlyMenuRoutes(oldHtml, newHtml)) { tags.add("@navigation"); continue; }
       if (onlyProductTargets(oldHtml, newHtml)) { tags.add("@catalog"); continue; }
+      if (onlyFooterDelivery(path, oldHtml, newHtml)) { tags.add("@delivery"); continue; }
       if (onlyFooterLayout(oldHtml, newHtml)) { tags.add("@footer"); tags.add("@signature"); continue; }
       if (path === "catalog/index.html" && onlyDeliveryMarkup(oldHtml, newHtml, "delivery-summary")) {
         tags.add("@delivery");
