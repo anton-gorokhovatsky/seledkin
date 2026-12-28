@@ -428,7 +428,7 @@ export function renderJournal(list, view) {
               <a class="source-hero__proof source-hero__journal-card" href="journal/${id}/" aria-label="Перейти к&nbsp;записи в&nbsp;журнале: ${title}"${index ? ' aria-hidden="true" tabindex="-1"' : ""} data-hero-journal-card data-entry-id="${id}" data-stack-position="${index}">
                 <figure>
                   ${image(entry, "", "(max-width: 61.1875rem) 1px, (max-width: 100rem) 30vw, 480px", index > 0, true, { journalStack: true })}
-                  <figcaption><span class="source-hero__proof-meta">Судовой журнал · <time datetime="${entry.date}">${date(entry, false)}</time></span><strong>${journalTitle(title)}</strong></figcaption>
+                  <figcaption><span class="source-hero__proof-meta">Судовой журнал, <time datetime="${entry.date}">${date(entry, false)}</time></span><strong>${journalTitle(title)}</strong></figcaption>
                 </figure>
               </a>
 ${renderHeroJournalProduct(entry, index)}
@@ -459,7 +459,7 @@ ${renderHeroJournalProduct(entry, index)}
     if (view !== "article") throw new Error(`Unknown journal view: ${view}`);
     const source = entry.source?.url ?? `https://t.me/kapitanseledkin/${id}`;
     const recipe = recipeForEntry(id);
-    const kind = recipe ? (recipe.kind === "recipe" ? "Рецепт" : "Совет") : "Судовой журнал";
+    const byline = recipe ? `${recipe.kind === "recipe" ? "Рецепт" : "Совет"} · Олег Гугунава` : "Судовой журнал Олега Гугунавы";
     const inquiry = entry.editorialOnly ? `Здравствуйте! Пишу по поводу записи Олега: ${source}`
       : `Здравствуйте! Подскажите, пожалуйста, есть ли в наличии:\n${entry.product}\n${recipe ? "Из материала Олега" : "Увидел(а) в Судовом журнале"}: ${source}`;
     const telegram = !entry.source || entry.source.name === "Телеграм";
@@ -498,7 +498,7 @@ ${renderHeroJournalProduct(entry, index)}
     }
     return `            <article class="ship-log-entry journal-story${recipe?.scenes ? " journal-story--scenes" : ""}" data-journal-id="${id}" id="journal-entry-${id}" tabindex="-1">
               <header class="journal-story__header page-intro">
-                <p class="page-intro__eyebrow">${kind} · Олег Гугунава</p>
+                <p class="page-intro__eyebrow">${byline}</p>
                 <h1 class="page-intro__title">${pageTitle(title)}</h1>
                 <p class="ship-log-entry__meta"><time datetime="${entry.date}">${date(entry)}</time> <a class="ship-log-entry__source" href="${escape(source)}">${telegram ? '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="../../assets/social-icons.svg#telegram"></use></svg>' : ""}<span>${telegram ? "Из телеграм-канала" : `Из ${text(entry.source.name)}`}</span></a></p>
               </header>
