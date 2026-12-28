@@ -1,5 +1,26 @@
 [
   {
+    "id": 720,
+    "title": "Холодец из индейки",
+    "alt": "Кусочки индейки в прозрачном желе на белой тарелке",
+    "product": "Холодец из индейки",
+    "heroOrderName": "холодец из индейки",
+    "mobileHero": {
+      "eligible": true,
+      "productId": "turkey-aspic-300",
+      "reason": "На снимке Олега холодец из индейки. В публикации указаны вес упаковки и цена."
+    },
+    "date": "2026-12-27",
+    "image": "journal-720.jpg",
+    "archiveImageWidth": 200,
+    "catalogProductIds": [
+      "turkey-aspic-300",
+      "zander-aspic-300",
+      "lampreys-in-jelly",
+      "pike-roe-112"
+    ]
+  },
+  {
     "id": 715,
     "title": "Малосольная тихоокеанская селёдка",
     "alt": "Кусочек селёдки с серебристой кожей на ломтике тёмного хлеба",
