@@ -1,3 +1,4 @@
+import { storeModule, withOpeningHours } from "../scripts/store-hours.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { classifyRelease, readReleaseChanges, scopedBrowserTags, selectReleaseChecks, typographyReleasePages } from "../scripts/release-scope.mjs";
@@ -318,6 +319,32 @@ test("delivery price styles select their reflow scenario without admitting other
   for (const extra of [':root{--serif:serif}', '.delivery-waybill{display:block}', '.source-button{display:none}']) {
     assert.equal(classifyRelease([{ path: "assets/styles.css", before, after: after + extra }]), "full");
   }
+});
+
+test("only a verified schedule exception, generated store module and matching JSON-LD use the store checks", () => {
+  const ordinary = { timeZone: "Europe/Moscow", hours: { open: "11:00", close: "20:00" }, exceptions: {} };
+  const shorter = { ...ordinary, exceptions: { "2030-03-01": { open: "10:00", close: "16:00" } } };
+  const html = '<script type="application/ld+json">{"@type":"Store"}</script><main>Магазин</main>';
+  const changed = store => [
+    { path: "content/site.json", before: JSON.stringify({ store: ordinary }), after: JSON.stringify({ store }) },
+    { path: "assets/store-data.js", before: storeModule(ordinary), after: storeModule(store) },
+    { path: "index.html", before: withOpeningHours(html, ordinary), after: withOpeningHours(html, store) },
+  ];
+  const changes = changed(shorter);
+  assert.deepEqual(scopedBrowserTags(changes), ["@store-environment"]);
+  assert.deepEqual(scopedBrowserTags(changes.map(({ path, before, after }) => ({ path, before: after, after: before }))), ["@store-environment"]);
+  const [site, data, home] = changes;
+  for (const other of [
+    [site, data], [data, home], [site, home],
+    [site, { ...data, after: data.after + "update();" }, home],
+    [site, data, { ...home, after: home.after.replace("16:00", "16:01") }],
+    [site, data, { ...home, after: home.after.replace("Магазин", "Другое") }],
+    changed({ ...shorter, timeZone: "UTC" }),
+    changed({ ...shorter, hours: { open: "10:00", close: "20:00" } }),
+    changed({ ...ordinary, exceptions: { "2030-02-29": shorter.exceptions["2030-03-01"] } }),
+    changed({ ...ordinary, exceptions: { "2030-03-01": { open: "16:00", close: "10:00" } } }),
+    [...changes, { path: "assets/store-time.js", before: "a", after: "b" }],
+  ]) assert.equal(classifyRelease(other), "full");
 });
 
 test("the delivery notice runs the delivery checks without hiding unrelated changes", () => {

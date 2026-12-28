@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { storeModule, withOpeningHours, validExceptions } from "./store-hours.mjs";
 import { catalogPrice } from "../assets/catalog-model.js";
 import { catalogDataChanges, editorialOnly, editorialReleaseIds } from "./editorial-release.mjs";
 
@@ -446,6 +447,28 @@ function cssTags(before, after, recipeSheet = false) {
   } catch { return null; }
 }
 
+// A special opening day changes two public files. Compare both against the
+// same generator used by the build. Regular hours also affect theme and layout.
+function specialHoursOnly(changes) {
+  const site = changes.find(change => change.path === "content/site.json");
+  const data = changes.find(change => change.path === "assets/store-data.js");
+  const home = changes.find(change => change.path === "index.html");
+  if (!site || !data || !home) return false;
+  try {
+    const before = JSON.parse(site.before), after = JSON.parse(site.after);
+    const previous = before.store, current = after.store;
+    const expected = { ...before, store: { ...previous, exceptions: current.exceptions } };
+    if (JSON.stringify(expected) !== JSON.stringify(after) ||
+        JSON.stringify(previous.exceptions) === JSON.stringify(current.exceptions)) return false;
+    return validExceptions(current.exceptions)
+      && data.before === storeModule(previous) && data.after === storeModule(current)
+      && home.before === withOpeningHours(home.before, previous)
+      && home.before !== home.after && home.after === withOpeningHours(home.before, current);
+  } catch {
+    return false;
+  }
+}
+
 export function scopedBrowserTags(changes, explain = () => {}) {
   if (!changes) return null;
   const aboutMoves = changes.filter(({ path, before, after }) => path === 'about/index.html' && onlyAboutStoryOrder(before, after));
@@ -457,11 +480,16 @@ export function scopedBrowserTags(changes, explain = () => {}) {
     return typographyReleasePages(others).length ? ['@about-story', '@typography'] : ['@about-story'];
   }
   const tags = new Set();
+  const specialHours = specialHoursOnly(changes);
   const catalogChange = changes.find(change => change.path === "assets/catalog-data.js");
   const prices = catalogPriceIds(changes);
   for (const { path, before, after } of changes) {
     const unknown = () => { explain(path); return null; };
     if (tooling.test(path)) continue;
+    if (specialHours && (path === "assets/store-data.js" || path === "index.html")) {
+      tags.add("@store-environment");
+      continue;
+    }
     if (prices.length && ["assets/catalog-data.js", "catalog/index.html"].includes(path)) {
       tags.add("@prices");
       continue;

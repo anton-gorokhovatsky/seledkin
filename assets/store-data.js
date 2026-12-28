@@ -9,5 +9,10 @@ export const store = {
     "open": "11:00",
     "close": "20:00"
   },
-  "exceptions": {}
+  "exceptions": {
+    "2026-12-31": {
+      "open": "10:00",
+      "close": "16:00"
+    }
+  }
 };

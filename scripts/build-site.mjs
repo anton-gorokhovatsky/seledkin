@@ -3,6 +3,7 @@ import { entries, journalEntries, homeJournalEntries, mobileHomeEntries, renderM
 import { editorialPath, recipeForEntry } from "./recipe-content.mjs";
 import { catalog } from "../assets/catalog-data.js";
 import { positionCount, catalogPositionCount, groupCatalogProducts } from "../assets/catalog-model.js";
+import { storeModule, withOpeningHours } from "./store-hours.mjs";
 import { legacyRoutes, renderLegacyRoute } from "./legacy-routes.mjs";
 
 // These are explicit editorial selections, not a live or automatic channel feed.
@@ -47,17 +48,7 @@ for (const [path, page, root] of pages) {
       result = result.replace(pattern, `$1${positionCount(groupCatalogProducts(category.items).length)}`);
     }
   }
-  if (page === "home") result = result.replace(/(<script type="application\/ld\+json">)([\s\S]*?)(<\/script>)/, (_, start, source, end) => {
-    const data = JSON.parse(source);
-    data.openingHours = `Mo-Su ${store.hours.open}-${store.hours.close}`;
-    const exceptions = Object.entries(store.exceptions).map(([date, hours]) => ({
-      "@type": "OpeningHoursSpecification", validFrom: date, validThrough: date,
-      opens: hours?.open ?? "00:00", closes: hours?.close ?? "00:00",
-    }));
-    if (exceptions.length) data.specialOpeningHoursSpecification = exceptions;
-    else delete data.specialOpeningHoursSpecification;
-    return `${start}\n${JSON.stringify(data, null, 2).split("\n").map(line => `      ${line}`).join("\n")}\n    ${end}`;
-  });
+  if (page === "home") result = withOpeningHours(result, store);
   if (process.argv.includes("--check")) {
     if (result !== original) {
       console.error(`${path}: общие блоки не совпадают с источниками. Выполните pnpm build:site.`);
@@ -79,7 +70,7 @@ function generated(path, content) {
     writeFileSync(file, content);
   }
 }
-generated("assets/store-data.js", `// Generated from content/site.json by pnpm build:site.\nexport const store = ${JSON.stringify(store, null, 2)};\n`);
+generated("assets/store-data.js", storeModule(store));
 generated("journal/recipe-routes.js", `// Generated from the editorial classification.\nexport const recipeRoutes = ${JSON.stringify(Object.fromEntries(entries.filter(entry => recipeForEntry(entry.id)).map(entry => [entry.id, `../${editorialPath(entry.id)}`])), null, 2)};\n`);
 for (const entry of entries) {
   generated(`${editorialPath(entry.id)}index.html`, renderJournalPage(entry));

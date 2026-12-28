@@ -1,3 +1,4 @@
+import { validDate, validHours, validExceptions } from "./store-hours.mjs";
 import { readFileSync } from "node:fs";
 import { countNoun, typographText } from "../assets/typography.js";
 import { catalog, inventory } from "../assets/catalog-data.js";
@@ -8,18 +9,8 @@ import { olegSources, audioTime, audioFragmentHref } from "./oleg-content.mjs";
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const site = JSON.parse(read("content/site.json"));
 export const store = site.store;
-const validHours = hours => hours && /^([01]\d|2[0-3]):[0-5]\d$/.test(hours.open)
-  && /^([01]\d|2[0-3]):[0-5]\d$/.test(hours.close) && hours.open < hours.close;
-const validDate = value => {
-  const parsed = new Date(`${value}T12:00:00Z`);
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
-};
 if (store.timeZone !== "Europe/Moscow" || !validHours(store.hours)) throw new Error("Invalid regular shop hours");
-for (const [date, hours] of Object.entries(store.exceptions)) {
-  if (!validDate(date) || (hours !== null && !validHours(hours))) {
-    throw new Error(`Invalid shop-hours exception: ${date}`);
-  }
-}
+if (!validExceptions(store.exceptions)) throw new Error("Invalid shop-hours exception");
 const holidayDelivery = site.delivery.holiday;
 if (holidayDelivery) {
   const { lastDeliveryDay, courierThrough, resumesOn } = holidayDelivery;

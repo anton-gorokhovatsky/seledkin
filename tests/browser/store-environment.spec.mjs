@@ -31,6 +31,37 @@ test("shop status crosses Moscow boundaries without overriding an explicit watch
   await expect(page.locator("#contacts [data-store-status]")).toHaveText("Откроемся сегодня в 11:00");
 });
 
+test("the December 31 exception agrees with the menu, contacts and footer @store-environment", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install({ time: new Date("2026-12-30T16:59:00Z") });
+  await page.clock.pauseAt(new Date("2026-12-30T16:59:59Z"));
+  await page.goto("?audit=short-day");
+  const places = ["[data-menu]", "#contacts", ".source-footer"];
+  const status = async label => {
+    for (const place of places) await expect(page.locator(place + " [data-store-status]")).toHaveText(label);
+  };
+  await status("Сегодня открыто до 20:00");
+  await page.clock.fastForward(1100);
+  await status("Откроемся завтра в 10:00");
+  const hours = "31 декабря с 10:00 до 16:00";
+  await expect(page.locator("#menu-service-title")).toHaveText(hours);
+  await expect(page.locator("#contacts .contacts-source__details")).toContainText(hours);
+  await expect(page.locator(".source-footer__hours")).toHaveText(hours + ".");
+  await page.clock.fastForward(14 * 3_600_000 - 1100);
+  await status("Откроемся сегодня в 10:00");
+  await page.clock.fastForward(1100);
+  await status("Сегодня открыто до 16:00");
+  await page.reload();
+  await status("Сегодня открыто до 16:00");
+  await page.clock.fastForward(6 * 3_600_000);
+  await status("Откроемся завтра в 11:00");
+  await page.clock.fastForward(8 * 3_600_000);
+  await status("Откроемся сегодня в 11:00");
+  await expect(page.locator("#menu-service-title")).toHaveText("Ежедневно с 11:00 до 20:00");
+  await expect(page.locator("#contacts .contacts-source__details")).toContainText("Ежедневно с 11:00 до 20:00");
+  await expect(page.locator(".source-footer__hours")).toHaveText("Каждый день с 11:00 до 20:00.");
+});
+
 test("the delivery notice expires at midnight in Moscow @delivery", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.install({ time: new Date("2026-12-27T20:59:50Z") });

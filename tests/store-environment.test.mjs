@@ -32,7 +32,19 @@ test("explicit shorter days and closures cross month/year boundaries without inv
   assert.equal(storeStatus(new Date("2026-12-31T15:15:00Z"), fixture).label, "Откроемся 3 января в 11:00");
   assert.equal(storeStatus(new Date("2027-01-01T12:00:00Z"), fixture).label, "Откроемся 3 января в 11:00");
   assert.equal(storeStatus(new Date("2027-01-02T12:00:00Z"), fixture).label, "Откроемся завтра в 11:00");
-  assert.deepEqual(store.exceptions, {}, "Production has no unconfirmed holiday overrides");
+});
+
+test("December 31 follows the shop announcement in Moscow and ends at local midnight", () => {
+  const hours = store.exceptions["2026-12-31"];
+  const announcement = readFileSync(new URL("../content/journal/720.html", import.meta.url), "utf8").replace(/\s+/gu, " ");
+  assert.ok(announcement.includes(`31.12.26 работаем с ${hours.open} до ${hours.close}.`));
+  for (const [utc, isOpen, expected, nextChange] of [
+    ["2026-12-30T17:00:00Z", false, "Откроемся завтра в 10:00", 14 * 3_600_000],
+    ["2026-12-31T06:59:59Z", false, "Откроемся сегодня в 10:00", 1000],
+    ["2026-12-31T07:00:00Z", true, "Сегодня открыто до 16:00", 6 * 3_600_000],
+    ["2026-12-31T12:59:59Z", true, "Сегодня открыто до 16:00", 1000],
+    ["2026-12-31T13:00:00Z", false, "Откроемся завтра в 11:00", 19 * 3_600_000],
+  ]) assert.deepEqual(storeStatus(new Date(utc)), { isOpen, label: expected, nextChange });
 });
 
 test("generated store data and pre-paint theme agree with the runtime across boundaries", () => {
