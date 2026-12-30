@@ -2016,5 +2016,32 @@
     "bytes": 206,
     "width": 32,
     "height": 24
+  },
+  {
+    "file": "journal-721-480.webp",
+    "source": "journal-721.jpg",
+    "sourceSha256": "d0166f6311df923bde2bdbef696f50601fc3eaef00627f1417f82c261f51b3bf",
+    "sha256": "f254357f127274bcb97451f4627e6cbe571fcee7789d12c7f7697b6c225e291d",
+    "bytes": 119882,
+    "width": 480,
+    "height": 640
+  },
+  {
+    "file": "journal-721-600.webp",
+    "source": "journal-721.jpg",
+    "sourceSha256": "d0166f6311df923bde2bdbef696f50601fc3eaef00627f1417f82c261f51b3bf",
+    "sha256": "ba1ef93997a3cf05cc38c6f556e9b7012d0eadc1c104acfe0acfa1200333aff0",
+    "bytes": 183610,
+    "width": 600,
+    "height": 800
+  },
+  {
+    "file": "journal-721-32.webp",
+    "source": "journal-721.jpg",
+    "sourceSha256": "d0166f6311df923bde2bdbef696f50601fc3eaef00627f1417f82c261f51b3bf",
+    "sha256": "f6fa896725054a647248fa145f029d1faa5a2bcb28bb4ba1a5c2602072358906",
+    "bytes": 506,
+    "width": 32,
+    "height": 43
   }
 ]
