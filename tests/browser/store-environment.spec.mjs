@@ -32,35 +32,61 @@ test("shop status crosses Moscow boundaries without overriding an explicit watch
   await expect(page.locator("#contacts [data-store-status]")).toHaveText("Откроемся сегодня в 11:00");
 });
 
-test("the December 31 exception agrees with the menu, contacts and footer @store-environment", async ({ page }) => {
+test("the New Year schedule agrees in the menu, contacts and footer @store-environment", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.clock.install({ time: new Date("2026-12-30T16:59:00Z") });
   await page.clock.pauseAt(new Date("2026-12-30T16:59:59Z"));
-  await page.goto("?audit=short-day");
-  const places = ["[data-menu]", "#contacts", ".source-footer"];
+  await page.goto("?audit=holiday-hours");
+  const at = async time => page.clock.fastForward(Date.parse(time + "+03:00") - await page.evaluate(() => Date.now()));
   const status = async label => {
-    for (const place of places) await expect(page.locator(place + " [data-store-status]")).toHaveText(label);
+    for (const place of ["[data-menu]", "#contacts", ".source-footer"]) {
+      await expect(page.locator(place + " [data-store-status]")).toHaveText(label);
+    }
+  };
+  const special = async hours => {
+    await expect(page.locator("#menu-service-title")).toHaveText(hours);
+    await expect(page.locator("#contacts .contacts-source__details")).toContainText(hours);
+    await expect(page.locator(".source-footer__hours")).toHaveText(hours + ".");
   };
   await status("Сегодня открыто до 20:00");
-  await page.clock.fastForward(1100);
-  await status("Откроемся завтра в 10:00");
-  const hours = "31 декабря с 10:00 до 16:00";
-  await expect(page.locator("#menu-service-title")).toHaveText(hours);
-  await expect(page.locator("#contacts .contacts-source__details")).toContainText(hours);
-  await expect(page.locator(".source-footer__hours")).toHaveText(hours + ".");
-  await page.clock.fastForward(14 * 3_600_000 - 1100);
-  await status("Откроемся сегодня в 10:00");
-  await page.clock.fastForward(1100);
+  await at("2026-12-30T20:00:01");
+  await status("Откроемся завтра в 11:00");
+  await special("31 декабря с 11:00 до 16:00");
+  await at("2026-12-31T10:59:59");
+  await status("Откроемся сегодня в 11:00");
+  await at("2026-12-31T11:00:01");
   await status("Сегодня открыто до 16:00");
   await page.reload();
+  await special("31 декабря с 11:00 до 16:00");
   await status("Сегодня открыто до 16:00");
-  await page.clock.fastForward(6 * 3_600_000);
+  await at("2026-12-31T16:00:01");
+  await status("Откроемся 4 января в 11:00");
+  const invitation = page.locator(".source-footer__lead");
+  await expect(invitation).toContainText("Можно приехать", { useInnerText: true });
+  await at("2027-01-01T00:00:01");
+  await expect(page.locator(".source-footer__heading h2")).toHaveText("Лосось на вахте");
+  await expect(invitation).toHaveText("1–3 января — выходные.", { useInnerText: true });
+  await special("1–3 января — выходные");
+  await status("Откроемся 4 января в 11:00");
+  await at("2027-01-02T12:00:00");
+  await page.reload();
+  await special("1–3 января — выходные");
+  await status("Откроемся 4 января в 11:00");
+  await expect(invitation).toHaveText("1–3 января — выходные.", { useInnerText: true });
+  await at("2027-01-03T12:00:00");
+  await special("1–3 января — выходные");
   await status("Откроемся завтра в 11:00");
-  await page.clock.fastForward(8 * 3_600_000);
+  await at("2027-01-04T00:00:01");
   await status("Откроемся сегодня в 11:00");
   await expect(page.locator("#menu-service-title")).toHaveText("Ежедневно с 11:00 до 20:00");
   await expect(page.locator("#contacts .contacts-source__details")).toContainText("Ежедневно с 11:00 до 20:00");
   await expect(page.locator(".source-footer__hours")).toHaveText("Каждый день с 11:00 до 20:00.");
+  await at("2027-01-04T11:00:01");
+  await expect(page.locator(".source-footer__heading h2")).toHaveText("Лосось на вахте — заходите в лавку");
+  await status("Сегодня открыто до 20:00");
+  await expect(invitation).toContainText("Можно приехать за рыбой и деликатесами", { useInnerText: true });
+  const delivery = page.locator("main [data-shop-delivery-through]");
+  await expect(invitation.locator("[data-shop-delivery-through]")).toBeVisible({ visible: await delivery.isVisible() });
 });
 
 test("the delivery notice expires at midnight in Moscow @delivery", async ({ page }) => {

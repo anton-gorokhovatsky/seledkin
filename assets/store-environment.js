@@ -4,12 +4,18 @@ import { seaLight } from "./sea-light.js";
 
 const root = document.documentElement;
 const statuses = [...document.querySelectorAll("[data-store-status]")];
+const footerHours = document.querySelector(".source-footer__hours");
+const footerLead = footerHours?.parentElement;
+const footerTitle = document.querySelector(".source-footer__heading h2");
+const regularTitle = footerTitle?.textContent;
+// Keep the original invitation, including its live delivery span, for reopening.
+const regularLead = footerLead ? [...footerLead.childNodes] : [];
 // Only replace the schedule itself. Contacts also contain a separate status
 // and the build markers, and the footer has its own sentence punctuation.
 const hoursLabels = [
   document.querySelector("#menu-service-title"),
   document.querySelector("#contacts [data-store-status]")?.parentElement,
-  document.querySelector(".source-footer__hours"),
+  footerHours,
 ].filter(Boolean).map(element => [...element.childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.data.trim()))
   .filter(Boolean).map(node => ({ node, regular: node.data }));
 const deliveryNotice = document.querySelector(".delivery-waybill__notice");
@@ -18,6 +24,26 @@ const deliveryOffers = document.querySelectorAll("[data-shop-delivery-through]")
 const deliverySchedule = deliveryOffers[0]?.dataset;
 const deliveryPaused = document.querySelector("[data-shop-delivery-paused]");
 let timer, displayedDate;
+
+// These are calendar dates in Moscow. Use UTC for arithmetic on the date
+// keys so the viewer's time zone cannot move a holiday to a different day.
+function specialHoursLabel(day) {
+  const hours = store.exceptions[day];
+  if (hours === undefined) return "";
+  const date = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", timeZone: "UTC" });
+  const stamp = Date.parse(day);
+  const label = date.format(stamp).replace(" ", " ");
+  if (hours) return `${label} с ${hours.open} до ${hours.close}`;
+
+  const dayMs = 86_400_000;
+  const closed = value => store.exceptions[new Date(value).toISOString().slice(0, 10)] === null;
+  let first = stamp, last = stamp;
+  while (closed(first - dayMs)) first -= dayMs;
+  while (closed(last + dayMs)) last += dayMs;
+  if (first === last || !date.formatRange) return `${label} — выходной`;
+  const range = date.formatRange(first, last).replace(/\s*[–—-]\s*/u, "–").replace(/(\d)\s+/gu, "$1 ");
+  return `${range} — выходные`;
+}
 
 function update() {
   window.clearTimeout(timer);
@@ -41,12 +67,19 @@ function update() {
     ? new Date(now.getTime() + status.nextChange) : now;
   const day = next === now ? today : storeClock(next)?.date;
   if (day !== displayedDate) {
-    const hours = store.exceptions[day];
-    const date = hours && next.toLocaleDateString("ru-RU", {
-      timeZone: store.timeZone, day: "numeric", month: "long",
-    }).replace(" ", " ");
+    const special = specialHoursLabel(day);
     for (const { node, regular } of hoursLabels) {
-      node.data = hours ? `${date} с ${hours.open} до ${hours.close}${regular.endsWith(".") ? "." : ""}` : regular;
+      node.data = special ? special + (regular.endsWith(".") ? "." : "") : regular;
+    }
+    if (footerLead && footerTitle) {
+      const closed = store.exceptions[today] === null;
+      if (closed && footerHours.nextSibling) {
+        footerTitle.textContent = "Лосось на вахте";
+        footerLead.replaceChildren(footerHours);
+      } else if (!closed && !footerHours.nextSibling) {
+        footerTitle.textContent = regularTitle;
+        footerLead.replaceChildren(...regularLead);
+      }
     }
     displayedDate = day;
   }
