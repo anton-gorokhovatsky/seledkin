@@ -1,8 +1,9 @@
 import { revealChange } from "./interaction-feedback.js";
 import { countNoun } from "./typography.js";
 
-const chooser = document.querySelector("[data-recipe-chooser]");
-if (chooser) {
+export function setupRecipes() {
+  const chooser = document.querySelector("[data-recipe-chooser]");
+  if (!chooser) return;
   const directoryPath = location.pathname;
   const buttons = [...chooser.querySelectorAll("[data-ingredient]")];
   const records = [...document.querySelectorAll("[data-recipe-material]")];
@@ -61,3 +62,4 @@ if (chooser) {
   render();
   chooser.hidden = false;
 }
+setupRecipes();

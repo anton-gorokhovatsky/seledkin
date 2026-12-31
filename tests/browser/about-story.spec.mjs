@@ -414,7 +414,24 @@ test("retrying a page preserves the broadcast and the order list stays reachable
   await retry.press("Enter");
   await expect(retry).toBeHidden();
   await page.locator('.journal-index-entry__link[href$="721/"]').first().click();
+  // On a cold visit the small HTML response can arrive before the catalogue
+  // module. Do not flash the unfiltered price list at the article's scroll offset.
+  const script = /\/catalog\/catalog\.js(?:\?.*)?$/;
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await page.route(script, async route => { await gate; await route.continue(); }, { times: 1 });
+  const requested = page.waitForRequest(script);
+  const loaded = page.waitForResponse(response => new URL(response.url()).pathname === "/catalog/");
   await page.locator('.meal-product a[href*="catalog/"]').first().click();
+  try {
+    await Promise.all([requested, loaded]);
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await expect(page).toHaveURL(/\/journal\/721\/$/);
+    await expect(page.locator(".journal-story-main")).toBeVisible();
+    await expect(page.locator("[data-catalog-list]")).toHaveCount(0);
+  } finally {
+    release();
+  }
   const product = page.locator("#product-prepared-fish-004");
   await expect(product).toBeFocused();
   await product.locator("[data-order-add]").click();

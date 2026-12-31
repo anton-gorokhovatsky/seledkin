@@ -75,19 +75,21 @@ async function readPage(url, signal) {
   return page;
 }
 
-async function initialise(key) {
+// Load the destination's behaviour alongside its HTML, while the reader can
+// still use the previous page. Once mounted, filter the catalogue before paint.
+async function prepare(key) {
   if (key === "") {
     const [site, sea, orders] = await Promise.all([
       import("./site.js"), import("./sea-motion.js"), import("./order-continuation.js"),
     ]);
-    site.setupHome();
-    sea.setupHomeSea();
-    orders.setupOrderContinuation(document.querySelector("main"));
-  } else if (key === "catalog/") {
-    await import("../catalog/catalog.js");
-  } else if (key === "recipes/") {
-    await import("./recipes-directory.js");
+    return () => {
+      site.setupHome();
+      sea.setupHomeSea();
+      orders.setupOrderContinuation(document.querySelector("main"));
+    };
   }
+  if (key === "catalog/") return (await import("../catalog/catalog.js")).setupCatalog;
+  if (key === "recipes/") return (await import("./recipes-directory.js")).setupRecipes;
 }
 
 function focusTarget(el) {
@@ -106,7 +108,6 @@ export function startNavigation(player) {
   let visit = 0;
   let serial = 0;
   let pending;
-  let initialising = Promise.resolve();
   const status = document.createElement("p");
   status.className = "visually-hidden";
   status.setAttribute("role", "status");
@@ -171,10 +172,8 @@ export function startNavigation(player) {
     const deadline = setTimeout(() => nav.abort(), 15000);
     let committed = false;
     try {
-      await initialising;
-      if (pending !== nav) return;
-      const fresh = !pages.has(wanted);
-      const next = fresh ? await readPage(url, nav.signal) : pages.get(wanted);
+      const [next, setup] = pages.has(wanted) ? [pages.get(wanted)]
+        : await Promise.all([readPage(url, nav.signal), prepare(wanted)]);
       if (pending !== nav) return;
       nav.signal.throwIfAborted();
       remember(link);
@@ -196,14 +195,10 @@ export function startNavigation(player) {
           pages.delete(oldest);
         }
       }
-      if (fresh) {
-        pages.set(key, next);
-        initialising = initialise(key);
-        await initialising;
-      }
-      if (pending !== nav) return;
+      pages.set(key, next);
       player.update();
       document.dispatchEvent(new CustomEvent("shop:page", { detail: { returning } }));
+      setup?.();
       position(url, returning && visits.get(visit));
       status.textContent = document.title;
     } catch (error) {
