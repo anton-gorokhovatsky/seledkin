@@ -95,9 +95,18 @@ test("afisha captions keep the complete photo and controls still through all pro
 
 test("afisha keeps its disclosure sign and counter with their labels without repeating accessible names @afisha", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("?audit=afisha-counter-layout");
   await page.evaluate(() => document.fonts.ready);
   await rendered(page);
+  // A nonzero duration, even 0.001ms, can leave these captions black on blue
+  // in WebKit before the normal contrast audit sees the settled colours.
+  const captions = page.locator(".afisha__name, .afisha__price, .afisha__count, .afisha__order-label");
+  await expect(captions).toHaveCount(4);
+  const delayed = await captions.evaluateAll(nodes => nodes.filter(node =>
+    getComputedStyle(node).transitionDuration.split(",").some(time => parseFloat(time) > 0)
+  ).map(node => node.className));
+  expect(delayed).toEqual([]);
   for (const index of [0, 3]) {
     if (index) for (let step = 0; step < index; step += 1) await page.locator(".afisha__change").press("Enter");
     const gap = await page.locator(".afisha__order-label").evaluate(label => {

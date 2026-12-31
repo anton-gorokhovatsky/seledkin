@@ -4782,7 +4782,9 @@ a.site-menu__brand {
   *::before,
   *::after {
     scroll-behavior: auto !important;
-    transition-duration: 0.001ms !important;
+    /* Even a sub-frame transition lets WebKit paint inherited text in the
+       previous colour for several frames after the background has changed. */
+    transition-duration: 0ms !important;
     transition-delay: 0ms !important;
   }
 }
