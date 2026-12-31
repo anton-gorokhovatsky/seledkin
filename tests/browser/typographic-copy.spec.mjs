@@ -131,22 +131,27 @@ test("changed typographic copy preserves narrow reflow and enlarged text @typogr
 
 test("the three recipe previews leave room for whole words at the start of the desktop layout @recipes @typographic-copy", async ({ page }) => {
   await page.setViewportSize({ width: 980, height: 920 });
-  await page.goto("?audit=recipe-captions#watch-catch");
+  await page.goto("?audit=recipe-captions");
   await page.evaluate(() => document.fonts.ready);
   const cards = page.locator(".watch-catch__item");
   await expect(cards).toHaveCount(3);
+  await cards.first().evaluate(item => item.scrollIntoView({ block: "center", behavior: "instant" }));
   for (const card of await cards.all()) {
     const label = card.locator(".watch-catch__name");
+    await expect(label).toBeInViewport();
     const words = (await label.textContent()).replaceAll("\u00ad", "").match(/\p{L}+/gu) ?? [];
     for (const word of words.filter(word => /^(?:сковороде|Предельно|Командир)$/iu.test(word))) {
       expect(await label.evaluate(wordBreaks, word), word).toEqual([]);
     }
-    const frame = await card.locator("img").evaluate(async img => {
+    // Compare both edges in a single frame, even if the viewport moves.
+    const frame = await card.evaluate(async item => {
+      const img = item.querySelector("img");
       await img.decode();
       const r = img.getBoundingClientRect();
-      return { difference: Math.abs(r.width / r.height - img.naturalWidth / img.naturalHeight), bottom: r.bottom };
+      const caption = item.querySelector(".watch-catch__name").getBoundingClientRect();
+      return { difference: Math.abs(r.width / r.height - img.naturalWidth / img.naturalHeight), gap: caption.top - r.bottom };
     });
     expect(frame.difference).toBeLessThan(.01);
-    expect((await label.boundingBox()).y).toBeGreaterThan(frame.bottom);
+    expect(frame.gap).toBeGreaterThan(0);
   }
 });
