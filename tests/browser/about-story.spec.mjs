@@ -419,7 +419,7 @@ test("retrying a page preserves the broadcast and the order list stays reachable
   const script = /\/catalog\/catalog\.js(?:\?.*)?$/;
   let release;
   const gate = new Promise(resolve => { release = resolve; });
-  await page.route(script, async route => { await gate; await route.continue(); }, { times: 1 });
+  await page.route(script, async route => { await gate; await route.abort(); }, { times: 1 });
   const requested = page.waitForRequest(script);
   const loaded = page.waitForResponse(response => new URL(response.url()).pathname === "/catalog/");
   await page.locator('.meal-product a[href*="catalog/"]').first().click();
@@ -432,6 +432,11 @@ test("retrying a page preserves the broadcast and the order list stays reachable
   } finally {
     release();
   }
+  // A failed dynamic import can be cached independently of the HTML response.
+  // The next attempt must actually retrieve the module and open this product.
+  await expect(retry).toBeFocused();
+  await expect(page.locator(".journal-story-main")).toBeVisible();
+  await retry.press("Enter");
   const product = page.locator("#product-prepared-fish-004");
   await expect(product).toBeFocused();
   await product.locator("[data-order-add]").click();

@@ -75,6 +75,21 @@ async function readPage(url, signal) {
   return page;
 }
 
+// Browsers remember failed module imports for the life of this document.
+// Retry only the affected module, keeping the version of this release.
+const failedImports = new Map();
+async function loadSection(path) {
+  const url = new URL(path, import.meta.url);
+  const retries = failedImports.get(path) ?? 0;
+  if (retries) url.searchParams.set("retry", retries);
+  try {
+    return await import(url.href);
+  } catch (error) {
+    failedImports.set(path, retries + 1);
+    throw error;
+  }
+}
+
 // Load the destination's behaviour alongside its HTML, while the reader can
 // still use the previous page. Once mounted, filter the catalogue before paint.
 async function prepare(key) {
@@ -88,8 +103,8 @@ async function prepare(key) {
       orders.setupOrderContinuation(document.querySelector("main"));
     };
   }
-  if (key === "catalog/") return (await import("../catalog/catalog.js")).setupCatalog;
-  if (key === "recipes/") return (await import("./recipes-directory.js")).setupRecipes;
+  if (key === "catalog/") return (await loadSection("../catalog/catalog.js")).setupCatalog;
+  if (key === "recipes/") return (await loadSection("./recipes-directory.js")).setupRecipes;
 }
 
 function focusTarget(el) {
