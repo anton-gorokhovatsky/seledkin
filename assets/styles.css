@@ -1337,6 +1337,31 @@ summary:has(> .control-label)::after {
   margin-bottom: 0;
 }
 
+.founder-book {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1.25rem var(--about-column-gap);
+  margin-top: calc(var(--section-gap) + var(--masthead-control-size));
+  font-size: var(--text-reading);
+  line-height: 1.55;
+}
+
+.founder-book p { margin: 0; text-wrap: pretty; }
+.founder-book p + p { margin-top: 1em; }
+.founder-book .source-caption { color: var(--muted); font-size: var(--text-meta); }
+.founder-book h3 {
+  margin: .4rem 0 0;
+  font: 400 var(--about-chapter-title-size) / 1.1 var(--serif);
+  text-wrap: balance;
+}
+
+.founder-book .founder-source__source-link {
+  color: var(--text-link);
+  margin-top: .75rem;
+  font-size: var(--text-interface);
+}
+
 .founder-source__sources {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1395,52 +1420,6 @@ summary:has(> .control-label)::after {
   font-size: var(--text-body);
 }
 
-.founder-source__library-header {
-  display: grid;
-  gap: 1rem;
-  max-width: 42rem;
-}
-
-.founder-source__library ul {
-  display: grid;
-  gap: 2.5rem;
-  padding: 0;
-  margin: 2.5rem 0 0;
-  list-style: none;
-}
-
-.founder-source__library li {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: .75rem var(--about-column-gap);
-  min-width: 0;
-}
-
-.founder-source__episode { min-width: 0; max-width: 36rem; }
-.founder-source__library h4 { margin: 0; font: 600 var(--text-reading) / 1.4 var(--sans); }
-.founder-source__episode > p + p { margin-top: .75rem; }
-.founder-source__chapters { display: flex; flex-direction: column; gap: .25rem; min-width: 0; }
-.founder-source__chapters a {
-  display: flex;
-  align-items: baseline;
-  gap: .65rem;
-  width: 100%;
-  padding-block: .625rem;
-  color: var(--text-link);
-  font: 400 var(--text-interface) / 1.5 var(--sans);
-}
-.founder-source__chapters a > span:first-child { min-width: 0; }
-.founder-source__chapters a::after {
-  order: 1;
-  flex: 1 0 0;
-  border-bottom: 1px dotted var(--muted);
-  content: "";
-  opacity: .55;
-  transform: translateY(-.2em);
-  pointer-events: none;
-}
-.founder-source__chapters .source-caption { order: 2; flex: 0 0 auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .founder-source__library .founder-source__channels { margin-top: 2.5rem; color: var(--muted); font-size: var(--text-interface); }
 .founder-source__channels a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 
@@ -1533,7 +1512,7 @@ summary:has(> .control-label)::after {
   .about-overview > .source-shell,
   .founder-source__inner,
   .founder-source__sources,
-  .founder-source__library li,
+  .founder-book,
   .about-overview__chapter,
   .founder-source__closing {
     grid-template-columns: minmax(0, 1fr);

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 
+const caseURL = "https://gorokhovatsky.tech/?point=ks-fish";
 const moduleURL = "https://gorokhovatsky.tech/signature/v1/signature.js?v=1.0.4";
 
 test("the shared signature stays readable in the footer across watches and text sizes @signature", async ({ page }, testInfo) => {
@@ -15,6 +16,7 @@ test("the shared signature stays readable in the footer across watches and text 
     const signature = page.locator("ag-signature");
     await expect(signature).toHaveAttribute("data-signature-version", /^1\./);
     await expect(signature.getByRole("link", { name: "Антон Гороховатский Дизайн и разработка" })).toHaveCount(1);
+    await expect(signature.getByRole("link")).toHaveAttribute("href", caseURL);
     await expect(page.locator(".source-footer__utilities > a")).toHaveCount(0);
     for (const width of [1440, 638, 587, 390, 320]) {
       await page.setViewportSize({ width, height: 900 });
@@ -86,7 +88,7 @@ test("a failed shared module leaves the ordinary author link available @signatur
   await page.goto("journal/698/");
   const fallback = page.locator("ag-signature > a");
   await expect(fallback).toBeVisible();
-  await expect(fallback).toHaveAttribute("href", "https://gorokhovatsky.tech/");
+  await expect(fallback).toHaveAttribute("href", caseURL);
   await fallback.focus();
   await expect(fallback).toBeFocused();
 });

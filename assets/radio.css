@@ -1,0 +1,553 @@
+.radio {
+  --radio-edge: clamp(2.75rem, 3.5vw + 0.5rem, 3.5rem);
+  --radio-space: clamp(0.75rem, 1.5vw, 1.15rem);
+  --radio-gap: clamp(3rem, 7vw, 8rem);
+}
+
+.radio [hidden] {
+  display: none !important;
+}
+.radio :is(button, select) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  text-transform: none;
+  line-height: 1.35;
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+.radio :is(button, input, select, a):focus-visible,
+.radio :is(.episode, .radio-header, .deck) {
+  scroll-margin-block: 1.5rem;
+}
+.radio .radio-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.25rem 2rem;
+  flex-wrap: wrap;
+}
+.radio .head-text {
+  flex: 1 1 33rem;
+  min-width: 0;
+  max-width: 47rem;
+}
+.radio h3 {
+  margin: 0;
+  font: 400 var(--about-chapter-title-size) / 1.06 var(--serif);
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.radio .head-text p {
+  margin: 1.15rem 0 0;
+  font-size: var(--text-reading);
+  max-width: 41rem;
+}
+.radio .station,
+.radio .external {
+  color: var(--text-link);
+  text-underline-offset: 0.2em;
+}
+.radio .head-text .source-caption {
+  margin: 0.55rem 0 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
+.radio-sr {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+  height: 1px;
+  width: 1px;
+  margin: -1px;
+  border: 0;
+  padding: 0;
+}
+
+.radio ul.recordings {
+  display: grid;
+  list-style: none;
+  padding: 0;
+  margin: clamp(2.4rem, 4.4vw, 4.5rem) 0 0;
+  gap: clamp(2.7rem, 4.7vw, 5rem);
+}
+.radio li.episode {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1.25rem var(--radio-gap);
+  position: relative;
+  min-width: 0;
+}
+.radio .record,
+.radio .topics {
+  min-width: 0;
+}
+.radio h4 {
+  font: 400 clamp(1.75rem, 1.2rem + 1.18vw, 2.55rem) / 1.06 var(--serif);
+  margin: 0;
+}
+.radio .listen {
+  display: grid;
+  grid-template-columns: var(--radio-edge) minmax(0, 1fr);
+  align-items: start;
+  justify-content: start;
+  gap: 0.39rem var(--radio-space);
+  color: var(--ink);
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  max-width: 100%;
+  width: fit-content;
+  text-decoration: none;
+}
+.radio .title {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.radio .round {
+  grid-row: 1/3;
+  display: grid;
+  place-items: center;
+  height: var(--radio-edge);
+  width: var(--radio-edge);
+  flex: 0 0 auto;
+  color: var(--text-link);
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+.radio .round svg {
+  display: block;
+  fill: currentColor;
+  width: 55%;
+  height: 55%;
+}
+.radio .episode.active .round {
+  color: var(--paper);
+  background: var(--text-link);
+  border-color: var(--text-link);
+}
+.radio .round .pause,
+.radio .episode:is(.playing, .loading) .play {
+  display: none;
+}
+.radio .episode:is(.playing, .loading) .pause {
+  display: block;
+}
+.radio .meta {
+  display: flex;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 1.3rem;
+  grid-column: 2;
+  margin: 0;
+  color: var(--muted);
+  font: 400 var(--text-meta) / 1.45 var(--sans);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+.radio .meta span {
+  max-width: 100%;
+}
+.radio .continue {
+  color: var(--text-link);
+}
+.radio .topics p {
+  max-width: 34rem;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  font-size: var(--text-body);
+  margin: 0 0 0.55rem;
+  color: var(--ink);
+}
+.radio .subjects {
+  container-type: inline-size;
+  display: grid;
+}
+.radio .subject {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.7rem;
+  padding: 0.65rem 0;
+  min-height: 44px;
+  min-width: 0;
+  width: 100%;
+  text-align: left;
+  color: var(--text-link);
+  font: 400 var(--text-interface) / 1.5 var(--sans);
+  text-decoration: none;
+}
+.radio .subject .line {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.19em;
+}
+.radio .subject::after {
+  order: 1;
+  content: "";
+  border-bottom: 1px dotted var(--muted);
+  align-self: baseline;
+  flex: 1 0 0;
+  opacity: 0.6;
+  transform: translateY(-0.17em);
+}
+.radio .subject .clock {
+  order: 2;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.radio .subject[aria-current="true"] .line {
+  text-decoration-thickness: 2px;
+  font-weight: 600;
+}
+.radio .subject[aria-current="true"] .clock {
+  font-weight: 600;
+  color: var(--text-link);
+}
+.radio .deck {
+  --done: 0%;
+  margin-top: 1.1rem;
+  container-type: inline-size;
+}
+.radio .scrub {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: 56px;
+  height: 3.6rem;
+  isolation: isolate;
+  cursor: pointer;
+}
+.radio .graph {
+  position: absolute;
+  inset: 0 0.35rem;
+  pointer-events: none;
+  color: var(--muted);
+}
+.radio .wave {
+  position: absolute;
+  top: 8%;
+  left: 0;
+  height: 84%;
+  width: 100%;
+  display: block;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.3;
+}
+.radio .wave.rest {
+  opacity: 0.62;
+}
+.radio .wave.heard {
+  color: var(--text-link);
+  clip-path: inset(0 calc(100% - var(--done)) 0 0);
+}
+.radio .needle,
+.radio .marks i {
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  background: var(--ink);
+  left: var(--done);
+  transform: translateX(-50%);
+}
+.radio .needle::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.75rem;
+  height: 0.75rem;
+  transform: translate(-50%, -50%);
+  background: var(--ink);
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+}
+.radio .marks i {
+  width: 2px;
+  background: var(--brass);
+  box-shadow:
+    -1px 0 var(--paper),
+    1px 0 var(--paper);
+}
+.radio .marks i::before {
+  position: absolute;
+  left: 50%;
+  top: -1px;
+  transform: translateX(-50%);
+  content: "";
+  border: 4px solid transparent;
+  border-top: 5px solid var(--brass);
+}
+.radio .seek {
+  appearance: none;
+  -webkit-appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  border-radius: 0;
+  min-width: 0;
+  touch-action: pan-y;
+}
+.radio .seek::-webkit-slider-thumb {
+  appearance: none;
+  width: 0.7rem;
+  height: 3rem;
+  background: transparent;
+  border: 0;
+}
+.radio .seek::-moz-range-thumb {
+  width: 0.7rem;
+  height: 3rem;
+  background: transparent;
+  border: 0;
+}
+.radio .seek::-moz-range-track {
+  background: transparent;
+  border: none;
+}
+.radio .transport {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0 0.6rem;
+  align-items: center;
+  margin-top: 0.25rem;
+  font: 500 var(--text-interface) / 1.3 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+.radio .now {
+  min-width: 4.8ch;
+}
+.radio .end {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  color: var(--muted);
+  font-weight: 400;
+}
+.radio .actions {
+  grid-row: 1;
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 clamp(0.55rem, 1.5vw, 1.55rem);
+  color: var(--text-link);
+}
+.radio .actions :is(button, select) {
+  font-size: var(--text-interface);
+}
+.radio .rate {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+}
+.radio .rate select {
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 3.4em;
+  max-width: 100%;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.28em;
+  background: var(--paper);
+  text-align-last: center;
+  line-height: 1.5;
+}
+.radio .notice {
+  margin: 0.35rem 0 0;
+  font-size: var(--text-interface);
+  color: var(--muted);
+}
+.radio .notice:empty {
+  display: none;
+}
+.radio .failure {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 1.35rem;
+  color: var(--text-link);
+  font-size: var(--text-interface);
+}
+.radio .failure :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+@container (width < 27rem) {
+  .radio .transport {
+    grid-template-columns: 1fr 1fr;
+    margin-top: 0.3rem;
+  }
+  .radio .actions {
+    grid-column: 1/-1;
+    grid-row: 2;
+    justify-content: space-between;
+    gap: 0.15rem 0.35rem;
+  }
+  .radio .end {
+    grid-column: 2;
+  }
+  .radio .rate select {
+    border: 0;
+  }
+}
+@media (hover: hover) {
+  .radio :is(.listen:hover .title, .actions button:hover) {
+    color: var(--text-link);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .radio .subject:hover .line {
+    text-decoration-thickness: 2px;
+  }
+  .radio .listen:hover .round {
+    background: var(--text-link);
+    color: var(--paper);
+    border-color: var(--text-link);
+  }
+}
+@media (max-width: 54rem) {
+  .radio li.episode {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+  .radio .radio-header {
+    gap: 0.6rem;
+  }
+  .radio ul.recordings {
+    margin-top: 1.85rem;
+  }
+  .radio .topics p {
+    margin-bottom: 0.3rem;
+  }
+  .radio .episode.active {
+    padding-block: 0;
+  }
+  .radio .deck {
+    margin-top: 1rem;
+  }
+  .radio .head-text {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 24rem) {
+  .radio .meta {
+    grid-column: 1/-1;
+    margin-top: 0.15rem;
+  }
+  .radio .round {
+    grid-row: 1;
+    align-self: center;
+  }
+  .radio .title {
+    align-self: center;
+  }
+  .radio .radio-header h3 {
+    font-size: clamp(2rem, 1.8rem + 1.2vw, 2.5rem);
+  }
+}
+@media (prefers-contrast: more) {
+  .radio .wave.rest {
+    opacity: 0.88;
+  }
+  .radio .subject::after {
+    opacity: 1;
+  }
+}
+@media (forced-colors: active) {
+  .radio .graph {
+    display: none;
+  }
+  .radio .seek {
+    appearance: auto;
+    -webkit-appearance: auto;
+  }
+  .radio .seek::-webkit-slider-thumb {
+    appearance: auto;
+  }
+  .radio .round,
+  .radio .episode.active .round {
+    color: ButtonText;
+    border-color: ButtonText;
+    background: ButtonFace;
+  }
+  .radio .subject .line,
+  .radio .listen .title,
+  .radio .transport button {
+    text-decoration: underline;
+  }
+}
+.radio .station {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: var(--text-meta);
+  color: var(--muted);
+  margin-inline-start: calc(var(--radio-edge) + var(--radio-space));
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.radio .station:hover {
+  color: var(--text-link);
+}
+.radio .subject,
+.radio .meta,
+.radio .actions {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.radio .subject .line {
+  flex-shrink: 1;
+}
+.radio .subject .clock {
+  flex: none;
+}
+
+@media (max-width: 24rem) {
+  .radio .station {
+    margin-inline-start: 0;
+  }
+}
+
+/* With enlarged type keep the question readable and its timestamp whole. */
+@container (width < 14rem) {
+  .radio .subject {
+    flex-direction: column;
+    align-items: start;
+    gap: .25rem;
+  }
+  .radio .subject::after { display: none; }
+}

@@ -326,7 +326,36 @@ test("month links reach the first matching story and keep the reading place on r
     await expect(last.locator("img")).toBeInViewport();
     await page.reload();
     await expect(last.locator("img")).toBeInViewport();
-    await page.getByRole("link", { name: "К свежим записям", exact: true }).click();
+    const end = page.getByRole("navigation", { name: "Журнал на сайте и в соцсетях" });
+    const links = end.getByRole("link");
+    await expect(links).toHaveText(["К свежим записям", "Читать весь журнал в Телеграме", "Ранние записи в Facebook"]);
+    const [intro, ...actions] = await end.locator("p, a").evaluateAll(nodes => nodes.map(node => {
+      const { x, y, right, bottom } = node.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(node.firstChild);
+      const label = range.getBoundingClientRect();
+      const style = getComputedStyle(node);
+      return { x, y, right, bottom, href: node.getAttribute("href"),
+        gap: node.querySelector("svg")?.getBoundingClientRect().x - label.right, intended: parseFloat(style.columnGap),
+        textHeight: label.height, lineHeight: parseFloat(style.lineHeight) };
+    }));
+    expect(actions.map(item => item.href)).toEqual(["#journal", "https://t.me/kapitanseledkin", "https://www.facebook.com/kapitanseledkin"]);
+    for (const item of actions) {
+      expect(item.textHeight).toBeLessThanOrEqual(item.lineHeight + 1);
+      expect(Math.abs(item.gap - item.intended)).toBeLessThan(2);
+    }
+    expect(actions[0].y).toBeGreaterThanOrEqual(intro.bottom);
+    expect(actions[0].x).toBeCloseTo(intro.x, 0);
+    for (const [index, item] of actions.slice(1).entries()) {
+      if (width === 1440) {
+        expect(item.y).toBeCloseTo(actions[0].y, 0);
+        expect(item.x - actions[index].right).toBeGreaterThanOrEqual(16);
+      } else {
+        expect(item.x).toBeCloseTo(intro.x, 0);
+        expect(item.y).toBeGreaterThanOrEqual(actions[index].bottom - 1);
+      }
+    }
+    await links.first().click();
     await expect(page.locator("#journal-title")).toBeInViewport();
     await page.getByRole("link", { name: "Ранее в журнале", exact: true }).click();
     await expect(page.locator(".album-photo img").first()).toBeInViewport();

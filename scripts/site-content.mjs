@@ -4,7 +4,7 @@ import { countNoun, typographText } from "../assets/typography.js";
 import { catalog, inventory } from "../assets/catalog-data.js";
 import { catalogPrice, productNotes, productDescription, orderLinks, productHref, positionCount, groupCatalogProducts } from "../assets/catalog-model.js";
 import { recipeContent, recipes, recipeOpening, recipeIngredients, resolveProduct, currentSelections, productCatalogHref, productRecipeLinks, recipeForEntry, editorialPath } from "./recipe-content.mjs";
-import { olegSources, audioTime, audioFragmentHref } from "./oleg-content.mjs";
+import { olegSources, audioTime, radioHref } from "./oleg-content.mjs";
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const site = JSON.parse(read("content/site.json"));
@@ -211,6 +211,7 @@ ${routeLinks(page, root, false)}
     </nav>`;
   return `${fallback}\n${template("footer", {
     deliverySchedule,
+    caseUrl: "https://gorokhovatsky.tech/?point=ks-fish",
     root, footerId: page === "catalog" ? "catalog-footer-title" : "footer-title",
     regularHours: `Каждый день с ${store.hours.open} до ${store.hours.close}`,
     footerAddress: `<span class="source-footer__address">${street}.</span> <span class="source-footer__directions">${metroDirections}</span>`,
@@ -612,13 +613,13 @@ ${earlier.length ? `          <section class="journal-atlas__earlier" id="journa
             <div class="journal-album">
 ${albumRows(earlier).map(row => renderAlbumRow(row, monthFor)).join("\n")}
             </div>
-            <div class="journal-atlas__back"><a class="editorial-link" href="#journal">К свежим записям${harpoon}</a></div>
           </section>` : ""}
-          <aside class="journal-atlas__source" aria-label="Авторский канал">
+          <nav class="journal-atlas__source" aria-label="Журнал на сайте и в соцсетях">
             <p>${text("Поставки, рецепты и жизнь лавки — от самого капитана. Свежие записи — в телеграм-канале, ранние — на странице лавки в Facebook.")}</p>
-            <a class="editorial-link" href="https://t.me/kapitanseledkin">Читать весь журнал в Телеграме${harpoon}</a>
-            <a class="editorial-link" href="https://www.facebook.com/kapitanseledkin">Ранние записи в Facebook${harpoon}</a>
-          </aside>`;
+            ${earlier.length ? `<a class="editorial-link" href="#journal"><span>${text("К свежим записям")}</span>${harpoon}</a>` : ""}
+            <a class="editorial-link" href="https://t.me/kapitanseledkin"><span>${text("Читать весь журнал в Телеграме")}</span>${harpoon}</a>
+            <a class="editorial-link" href="https://www.facebook.com/kapitanseledkin"><span>${text("Ранние записи в Facebook")}</span>${harpoon}</a>
+          </nav>`;
 }
 
 export function renderJournalPage(entry) {
@@ -871,21 +872,63 @@ export function renderAssortmentDirectory() {
                 </li>`).join("\n");
 }
 
-export function renderAudioLibrary() {
-  return `<section class="founder-source__library source-shell" aria-labelledby="oleg-audio-title">
-            <header class="founder-source__library-header">
-              <h3 id="oleg-audio-title" tabindex="-1">Архив радиоэфиров</h3>
-              <p>Олег о рыбе и морепродуктах в программе «Провиант» на радио «Говорит Москва».</p>
-              <p class="source-caption">Записи опубликованы на SoundCloud в январе 2021 года. Цены и сообщения о поставках относятся ко времени эфиров.</p>
-            </header>
-            <ul>${olegSources.audio.map(audio => `<li id="audio-${audio.id}">
-                <div class="founder-source__episode">
-                  <h4><a class="founder-source__source-link" href="${escape(audio.url)}">${text(audio.label)}</a></h4>
-                  <p class="source-caption">${text(`${Math.floor(audio.durationSeconds / 60)} мин ${audio.durationSeconds % 60} с`)}</p>
-                  <p>${text(audio.summary)}</p>
+function radioEpisode(audio) {
+  const offset = audio.startAt ?? 0;
+  const duration = (audio.endAt ?? audio.durationSeconds) - offset;
+  const stationName = `${offset ? "Фрагмент программы" : "Программа"} «${audio.program}»`;
+  const alternate = audio.site === "SoundCloud" ? ` data-alternate="${escape(audio.url)}"` : "";
+  const topics = audio.chapters.map(chapter => {
+    const start = chapter.start - offset;
+    return `<a class="subject" id="chapter-${chapter.id}" href="${escape(radioHref(audio, chapter))}" data-start="${start}" data-end="${chapter.end - offset}"><span class="line">${text(chapter.label)}</span><span class="clock">${audioTime(start)}</span></a>`;
+  });
+  return `<li class="episode" id="audio-${audio.id}" data-duration="${duration}" data-offset="${offset}" data-profile="${audio.profile}"${alternate}>
+              <div class="record">
+                <h4><a class="listen" href="${escape(radioHref(audio))}">
+                  <span class="round" aria-hidden="true"><svg viewBox="0 0 32 32" width="30" height="30"><path class="play" d="M10 5.8Q10 4.4 11.45 5.2L28 15.1Q29.5 16 28 16.9L11.45 26.8Q10 27.6 10 26.2Z"/><path class="pause" d="M8 6h6v20H8zM18 6h6v20h-6z"/></svg></span>
+                  <span class="title">${text(audio.label)}</span>
+                  <span class="meta"><time datetime="${audio.recordingDate}">${date({ date: audio.recordingDate })}</time><span class="length">${audioTime(duration)}</span><span class="continue" hidden></span></span>
+                </a></h4>
+                <a class="station" href="${escape(audio.stationUrl ?? audio.url)}" aria-label="${escape(stationName)} на радио «Говорит Москва», ${date({ date: audio.recordingDate })}">${text(stationName)}</a>
+              </div>
+              <div class="topics">
+                <p>${text(audio.summary)}</p>
+                <div class="subjects" role="group" aria-label="Темы эфира «${escape(audio.label)}»">
+                  ${topics.join("\n                  ")}
                 </div>
-                <div class="founder-source__chapters" aria-label="Темы эфира «${escape(audio.label)}»">${audio.chapters.map(chapter => `<a class="founder-source__source-link" href="${escape(audioFragmentHref(audio, chapter))}"><span>${text(chapter.label)}</span><span class="source-caption">${audioTime(chapter.start)}</span></a>`).join("\n                  ")}</div>
-              </li>`).join("\n              ")}</ul>
+              </div>
+            </li>`;
+}
+
+export function renderAudioLibrary() {
+  return `<section class="founder-source__library source-shell radio" aria-labelledby="oleg-audio-title">
+            <header class="radio-header">
+              <div class="head-text">
+                <h3 id="oleg-audio-title" tabindex="-1">Архив радиоэфиров</h3>
+                <p>Олег Гугунава о рыбе и морепродуктах на радио «Говорит Москва». Выберите эфир или сразу переходите к нужной теме.</p>
+                <p class="source-caption">Цены и сведения о поставках относятся ко времени эфиров.</p>
+              </div>
+            </header>
+            <ul class="recordings">${olegSources.audio.map(radioEpisode).join("\n            ")}</ul>
+            <template id="controller">
+              <div class="deck" role="group" aria-label="Управление записью">
+               <div class="scrub">
+                <div class="graph" aria-hidden="true"><svg class="wave" width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 600 100"><path></path></svg><div class="marks"></div><div class="needle"></div></div>
+                <input class="seek" aria-label="Место в записи" type="range" min="0" value="0" step="1">
+               </div>
+               <div class="transport">
+                <span class="now" aria-hidden="true">0:00</span>
+                <span class="end" aria-hidden="true"></span>
+                <div class="actions">
+                 <button type="button" class="rewind" aria-label="Назад на 15 секунд" title="Назад на 15 секунд">−15 с</button>
+                 <button type="button" class="forward" aria-label="Вперёд на 15 секунд" title="Вперёд на 15 секунд">+15 с</button>
+                 <button type="button" class="restart">С начала</button>
+                 <label class="rate"><span class="radio-sr">Скорость воспроизведения</span><select title="Скорость воспроизведения">${[0.75,1,1.25,1.5,2].map(v=>`<option value="${v}"${v===1?' selected':''}>${String(v).replace('.',',')}×</option>`).join('')}</select></label>
+                </div>
+               </div>
+               <p class="notice" role="status"></p>
+               <div class="failure" hidden><button type="button" class="retry">Повторить</button><a class="external">Открыть запись</a></div>
+              </div>
+             </template>
             <p class="founder-source__channels">Другие записи с Олегом — на <a href="https://www.youtube.com/channel/UCPc0ClmcBq3GXT2FAmMQy7A/videos">YouTube</a> и <a href="https://soundcloud.com/kapitanseledkin">SoundCloud</a>.</p>
           </section>`;
 }

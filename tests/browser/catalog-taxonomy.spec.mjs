@@ -1,3 +1,4 @@
+import { olegSources } from "../../scripts/oleg-content.mjs";
 import { categorySize, legacyCatalogSize, currentPrice } from "../helpers/catalog.mjs";
 import { test, expect } from "@playwright/test";
 
@@ -112,30 +113,31 @@ test("the audio topics remain accessible beside the interview and podcast @journ
     await page.addInitScript(theme => localStorage.setItem("seledkin-theme", theme), theme);
     await page.goto("about/?audit=audio-library");
     const library = page.locator(".founder-source__library");
-    await expect(library.locator("li")).toHaveCount(8);
-    await expect(library.locator('.founder-source__chapters a')).toHaveCount(18);
-    await expect(library.getByRole("link", { name: /Что оценивать при дегустации/ })).toHaveAttribute("href", /#t=6%3A58$/);
+    await expect(library.locator("li")).toHaveCount(olegSources.audio.length);
+    await expect(library.locator("button.subject")).toHaveCount(olegSources.audio.flatMap(audio => audio.chapters).length);
+    await expect(library.getByRole("button", { name: /Что оценивать при дегустации/ })).toHaveAttribute("data-start", "418");
     for (const width of [1440, 320]) {
       await page.setViewportSize({ width, height: 1000 });
       await library.scrollIntoViewIfNeeded();
       await page.evaluate(() => document.fonts.ready);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-      for (const link of await library.getByRole("link").all()) expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44);
+      const heights = await library.locator("a:visible, button:visible, select:visible").evaluateAll(controls => controls.map(control => control.getBoundingClientRect().height));
+      expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
       await page.screenshot({ path: testInfo.outputPath(`audio-library-${width}-${theme}.png`) });
     }
     await page.addStyleTag({ content: "html { font-size: 200% !important; } * { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }" });
-    for (const time of await library.locator(".founder-source__chapters .source-caption").all()) {
+    for (const time of await library.locator(".subject .clock").all()) {
       const size = await time.evaluate(el => ({ height: el.getBoundingClientRect().height, line: parseFloat(getComputedStyle(el).lineHeight) }));
       expect(size.height, "The timestamp must stay on one line at 200% with user spacing").toBeLessThanOrEqual(size.line + 1);
     }
-    const firstChapter = library.locator(".founder-source__chapters a").first();
+    const firstChapter = library.locator("button.subject").first();
     await firstChapter.focus();
     await expect(firstChapter).toBeFocused();
     await expect(firstChapter).toBeInViewport();
     await waitForStableViewport(firstChapter);
     await page.screenshot({ path: testInfo.outputPath(`audio-time-320-text200-${theme}.png`) });
-    await library.getByRole("link", { name: "Камчатские деликатесы", exact: true }).focus();
-    await expect(library.getByRole("link", { name: "Камчатские деликатесы", exact: true })).toBeInViewport();
+    await library.getByRole("button", { name: /Камчатские деликатесы/ }).focus();
+    await expect(library.getByRole("button", { name: /Камчатские деликатесы/ })).toBeInViewport();
     const overflow = await page.evaluate(() => ({ excess: document.documentElement.scrollWidth - innerWidth, items: [...document.querySelectorAll('main *')].filter(el => el.getBoundingClientRect().right > innerWidth + 1).map(el => ({ tag: el.tagName, class: el.className, text: el.textContent.slice(0, 90) })).slice(0, 12) }));
     expect(overflow.excess, JSON.stringify(overflow.items)).toBeLessThanOrEqual(1);
   }

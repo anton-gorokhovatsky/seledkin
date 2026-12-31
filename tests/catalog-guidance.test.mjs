@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { typographText } from "../assets/typography.js";
-import { audioFragmentHref, audioTime } from "../scripts/oleg-content.mjs";
+import { audioFragmentHref, radioHref } from "../scripts/oleg-content.mjs";
 import { catalog } from "../assets/catalog-data.js";
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -34,13 +34,19 @@ test("catalog guidance keeps Oleg's words beside the matching product and comple
 });
 
 test("audio excerpts retain their selected words and time without mixing packaging advice", () => {
+  const archive = read("about/index.html");
+  const streams = sources.audio.map(audio => audio.streamUrl);
+  assert.equal(new Set(streams).size, streams.length);
+  const dates = sources.audio.map(audio => audio.recordingDate);
+  assert.deepEqual(dates, [...dates].sort().reverse());
   for (const audio of sources.audio) {
     assert.equal(audio.reviewed, "full-transcript-and-selected-segment-crosscheck");
-    assert.ok(read("about/index.html").includes(`href="${audio.url}"`));
+    assert.ok(archive.includes(`href="${radioHref(audio)}"`));
+    if (audio.site === "SoundCloud") assert.ok(archive.includes(`data-alternate="${audio.url}"`));
     for (const chapter of audio.chapters) {
-      const href = audioFragmentHref(audio, chapter);
-      assert.equal(decodeURIComponent(new URL(href).hash.slice(3)), audioTime(chapter.start));
-      assert.ok(read("about/index.html").includes(`href="${href}"`));
+      const href = radioHref(audio, chapter);
+      assert.equal(new URL(href).hash, `#t=${chapter.start}${audio.endAt ? "," + audio.endAt : ""}`);
+      assert.ok(archive.includes(`href="${href}"`));
       for (const id of chapter.products) {
         const article = html.match(new RegExp(`<article[^>]*id="product-${id}"[\\s\\S]*?</article>`))?.[0];
         if (!published.has(id)) { assert.equal(article, undefined); continue; }
