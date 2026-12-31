@@ -193,7 +193,7 @@ test("entry captions and actions meet the title's final text line @recipes @jour
   await page.setViewportSize({ width: 1440, height: 900 });
   for (const [route, heading, companion] of [
     ["recipes/?audit=alignment", ".recipes-intro h1", ".recipes-intro__copy p"],
-    ["journal/?audit=alignment", ".journal-atlas__header h1", ".journal-atlas__introduction .editorial-link"],
+    ["journal/?audit=alignment", ".journal-atlas__header h1", ".journal-atlas__months a:last-child"],
   ]) {
     await page.goto(route);
     await page.evaluate(() => document.fonts.ready);

@@ -153,18 +153,15 @@ test("catalog separates dated journal matches from current price rows @catalog",
   await expect(page.locator("[data-catalog-journal]")).toBeHidden();
 });
 
-test("the photoatlas leads to a compact older archive and complete, accessible stories", { tag: "@journal" }, async ({ page }, testInfo) => {
+test("the five lead photographs continue into the album and complete, accessible stories", { tag: "@journal" }, async ({ page }, testInfo) => {
   await page.goto("journal/");
   await expect(page.locator(".journal-index-entry")).toHaveCount(journal.length);
   await expect(page.locator(".ship-log-entry__body")).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
-  // The chosen five-photo entrance has a different role from the older index.
-  // Keep all records reachable, with the remaining list easy to scan.
   await expect(page.locator(".atlas-record")).toHaveCount(5);
   await expect(page.locator(".atlas-record__number")).toHaveCount(0);
-  const rowHeights = await page.locator(".journal-atlas__earlier .journal-index-entry").evaluateAll(rows => rows.map(row => row.getBoundingClientRect().height));
-  expect(Math.max(...rowHeights)).toBeLessThan(300);
-  expect(rowHeights.reduce((sum, height) => sum + height, 0) / rowHeights.length).toBeLessThan(220);
+  await expect(page.locator(".album-photo")).toHaveCount(journal.length - 5);
+  await expect(page.locator(".album-quote")).toHaveCount(journal.slice(5).filter(entry => entry.albumQuote).length);
   for (const [width, enlarged] of [[1440, false], [768, false], [390, false], [320, true]]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("journal/");
@@ -188,7 +185,29 @@ test("the photoatlas leads to a compact older archive and complete, accessible s
       await page.locator('.atlas-record h2').first().scrollIntoViewIfNeeded();
       await page.screenshot({ path: testInfo.outputPath('journal-320-enlarged.png') });
     }
-    for (const photo of await page.locator(".atlas-record img").all()) {
+    const album = await page.locator(".album-row").evaluateAll(rows => rows.map(row => [...row.children].map(child => {
+      const image = child.querySelector("img").getBoundingClientRect();
+      const caption = child.querySelector("time").getBoundingClientRect();
+      return { width: image.width, height: image.height, top: image.top, gap: caption.top - image.bottom };
+    })));
+    expect(album.flat().every(({ gap }) => gap >= 0)).toBe(true);
+    if (width === 1440) {
+      for (const row of album) {
+        expect([2, 3]).toContain(row.length);
+        for (const frame of row) {
+          expect(Math.abs(frame.height - row[0].height)).toBeLessThan(2);
+          expect(Math.abs(frame.top - row[0].top)).toBeLessThan(1);
+        }
+      }
+    } else if (width === 390) {
+      const photos = album.flat();
+      expect(photos.some(frame => frame.width > width * .7)).toBe(true);
+      expect(photos.some((frame, i) => i && frame.top === photos[i - 1].top)).toBe(true);
+    } else if (enlarged) {
+      const photos = album.flat();
+      expect(photos.every((frame, i) => !i || frame.top > photos[i - 1].top)).toBe(true);
+    }
+    for (const photo of await page.locator(".journal-index-entry img").all()) {
       await photo.scrollIntoViewIfNeeded();
       const frame = await photo.evaluate(async image => {
         await image.decode();
@@ -282,4 +301,34 @@ test("blocking analytics leaves shopping and navigation usable @analytics", asyn
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-menu-toggle]")).toBeFocused();
+});
+
+test("month links reach the first matching story and keep the reading place on return @journal", async ({ page }) => {
+  const months = [...new Set(journal.map(entry => entry.date.slice(0, 7)))];
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("journal/");
+    const nav = page.getByRole("navigation", { name: "Записи по месяцам" });
+    await expect(nav.getByRole("link")).toHaveCount(months.length);
+    for (const month of months) {
+      const entry = journal.find(item => item.date.startsWith(month));
+      const target = page.locator(`#journal-entry-${entry.id} > a`);
+      await nav.locator(`[href="#m-${month}"]`).click();
+      await expect(target).toBeFocused();
+      await expect(target.locator("img")).toBeInViewport();
+    }
+    const destination = page.url();
+    const last = page.locator(`#m-${months.at(-1)}`);
+    await last.press("Enter");
+    await expect(page.locator(".journal-story time").first()).toHaveAttribute("datetime", journal.find(item => item.date.startsWith(months.at(-1))).date);
+    await page.goBack();
+    await expect(page).toHaveURL(destination);
+    await expect(last.locator("img")).toBeInViewport();
+    await page.reload();
+    await expect(last.locator("img")).toBeInViewport();
+    await page.getByRole("link", { name: "К свежим записям", exact: true }).click();
+    await expect(page.locator("#journal-title")).toBeInViewport();
+    await page.getByRole("link", { name: "Ранее в журнале", exact: true }).click();
+    await expect(page.locator(".album-photo img").first()).toBeInViewport();
+  }
 });

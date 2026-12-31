@@ -483,6 +483,30 @@ function specialHoursOnly(changes) {
   }
 }
 
+// The album sheet belongs only to /journal/. Keep shared styles, new media,
+// active markup and everything outside its generated region on their own gates.
+function onlyAtlasStyles(source) {
+  if (!source?.trim() || /@import|url\s*\(|:has\(/i.test(source)) return false;
+  try {
+    const rules = [...cssRules(source).values()];
+    return rules.length > 0 && rules.every(({ selector, body }) => !/[{}]/.test(body)
+      && selector.replaceAll(":is(:hover, :focus-visible)", "").replaceAll(":is(h2, h3)", "").split(",")
+        .every(part => /^\s*\.(?:journal-atlas(?:__[\w-]+)?|journal-album|atlas-record[\w-]*|album-(?:row|photo|quote)[\w-]*)(?=[\s.:>#\[]|$)/.test(part)
+          && !/[+~;]/.test(part)));
+  } catch { return false; }
+}
+
+function onlyAtlasMarkup(before, after) {
+  const region = /<!-- shared:journal-archive:start -->([\s\S]*?)<!-- shared:journal-archive:end -->/g;
+  const outside = html => {
+    const blocks = [...html.matchAll(region)];
+    if (blocks.length !== 1 || /<!-- shared:|<(?:script|style|link|iframe|object|embed|form|base)\b|\son\w+\s*=|javascript:/i.test(blocks[0][1])) return null;
+    return html.replace(region, "");
+  };
+  const old = outside(before);
+  return old !== null && old === outside(after);
+}
+
 export function scopedBrowserTags(changes, explain = () => {}) {
   if (!changes) return null;
   const aboutMoves = changes.filter(({ path, before, after }) => path === 'about/index.html' && onlyAboutStoryOrder(before, after));
@@ -512,6 +536,10 @@ export function scopedBrowserTags(changes, explain = () => {}) {
       && onlyLinkedPrices({ path, before, after }, catalogChange, changes)) continue;
     if (/\.(?:js|html)$/.test(path) && before != null && after != null && resourceVersions(before) === resourceVersions(after)) {
       continue;
+    } else if ((path === "journal/atlas.css" && onlyAtlasStyles(before) && onlyAtlasStyles(after))
+      || (path === "journal/index.html" && before != null && after != null && onlyAtlasMarkup(before, after))) {
+      tags.add("@journal");
+      tags.add("@typographic-copy");
     } else if (path === "assets/styles.css") {
       const affected = cssTags(before, after);
       if (!affected) return unknown();

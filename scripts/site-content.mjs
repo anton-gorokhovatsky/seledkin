@@ -245,9 +245,14 @@ function date(entry, year = true) {
   return parts.filter(part => ["day", "month", "year"].includes(part.type)).map(part => part.value).join(" ");
 }
 
-export function image(entry, root, sizes, deferred = false, hero = false, { journalStack = false } = {}) {
+function journalVariants(entry) {
   const variants = media.filter(item => item.source === entry.image && item.width > 32).sort((a, b) => a.width - b.width);
   if (!variants.length) throw new Error(`No media variants for journal entry ${entry.id}`);
+  return variants;
+}
+
+export function image(entry, root, sizes, deferred = false, hero = false, { journalStack = false } = {}) {
+  const variants = journalVariants(entry);
   const srcset = variants.map(item => `${root}assets/${item.file} ${item.width}w`).join(", ");
   const { width, height } = variants.at(-1);
   const source = `${root}assets/${entry.image}`;
@@ -436,14 +441,14 @@ ${renderHeroJournalProduct(entry, index)}
                 <span class="journal-preview__link">Читать запись</span>
               </div>
             </a>`;
-    if (view === "archive" || view === "earlier" || view === "search") {
+    if (view === "search") {
       const root = "../";
-      return `            <article class="journal-index-entry" id="journal-entry-${id}" tabindex="-1"${view === "search" ? ` data-journal-result data-search-text="${text(`${entry.title} ${entry.product}`)}" hidden` : ""}>
-              <a class="journal-index-entry__link" href="${view === "search" ? "../journal/" : ""}${id}/" aria-labelledby="entry-title-${id}">
+      return `            <article class="journal-index-entry" id="journal-entry-${id}" tabindex="-1" data-journal-result data-search-text="${text(`${entry.title} ${entry.product}`)}" hidden>
+              <a class="journal-index-entry__link" href="../journal/${id}/" aria-labelledby="entry-title-${id}">
                 ${image(entry, root, "(max-width: 61.1875rem) min(26vw, 192px), 192px")}
                 <div>
                   <time datetime="${entry.date}">${date(entry)}</time>
-                  <${view === "archive" ? "h2" : "h3"} id="entry-title-${id}">${journalTitle(title)}</${view === "archive" ? "h2" : "h3"}>
+                  <h3 id="entry-title-${id}">${journalTitle(title)}</h3>
                   <span class="journal-index-entry__read">Читать запись</span>
                 </div>
               </a>
@@ -497,14 +502,90 @@ ${renderHeroJournalProduct(entry, index)}
               </header>
               ${story}
             </article>`;
-  }).join(view === "archive" ? "\n\n" : "\n");
+  }).join("\n");
 }
 
-// The selected Photoatlas is the entrance, not a replacement for the full archive.
-// The data itself remains a manual editorial selection; no live channel feed.
+// Keep the chosen photograph and its original proportions at every size.
+// Work from the oldest end so a new post only regroups the start of the album.
+function albumRows(entries) {
+  const photos = entries.map(entry => {
+    const { width, height } = journalVariants(entry).at(-1);
+    return { entry, ratio: width / height, length: plain(entry.title).length };
+  });
+  // Give quotations and long captions their own line on small screens.
+  const needsRoom = photo => photo.entry.albumQuote || photo.length >= 54;
+  for (let i = photos.length - 1; i >= 0;) {
+    const current = photos[i], previous = photos[i - 1];
+    current.wide = !previous || i === photos.length - 1 || needsRoom(current) || needsRoom(previous)
+      || (Math.abs(current.ratio - previous.ratio) > .52 && current.length > 35 && previous.length > 35);
+    i -= current.wide ? 1 : 2;
+  }
+
+  const rows = [];
+  while (photos.length) {
+    // Occasional pairs punctuate the triples. Split a final four into two pairs.
+    const count = photos.length === 4 || (photos.length > 4 && [6, 8].includes(rows.length % 11)) ? 2 : 3;
+    rows.unshift(photos.splice(-count));
+  }
+  return rows;
+}
+
+function albumQuote(entry) {
+  if (!entry.albumQuote) return "";
+  // Only an explicitly selected opening paragraph, preserving Oleg's line breaks.
+  const opening = journalBody(entry).trim().match(/^<p>((?:[^<]|<br\s*\/?>)+)<\/p>/)?.[1];
+  if (entry.albumQuote !== "opening" || !opening) throw new Error(`Review the album quotation for ${entry.id}`);
+  const quote = opening.replace(/<br\s*\/?>\s*/g, "<br>").trim();
+  return `<blockquote class="album-quote" cite="${entry.id}/">«${quote.replace(/\.$/, "")}»${quote.endsWith(".") ? "." : ""}</blockquote>`;
+}
+
+function atlasCard(entry, { index, sizes, month, photo }) {
+  const id = entry.id;
+  const heading = photo ? "h3" : "h2";
+  const cardClass = photo ? `album-photo${photo.wide ? " album-photo--wide" : ""}` : `atlas-record atlas-record--${index + 1}`;
+  const quote = photo ? albumQuote(entry) : "";
+  return `            <article class="journal-index-entry ${cardClass}" id="journal-entry-${id}" tabindex="-1"${photo ? ` style="--photo-ratio: ${photo.ratio.toFixed(5)}"` : ""}>
+              <a class="journal-index-entry__link"${month ? ` id="m-${month}"` : ""} href="${id}/" aria-labelledby="entry-title-${id}" aria-describedby="entry-date-${id}">
+                <figure>
+                  ${image(entry, "../", sizes, false, index === 0)}
+                  <figcaption>
+                    <time id="entry-date-${id}" datetime="${entry.date}">${date(entry)}</time>
+                    <${heading} id="entry-title-${id}">${journalTitle(entry.title)}</${heading}>${quote ? `\n                    ${quote}` : ""}
+                    <span class="atlas-record__read">Читать запись${harpoon}</span>
+                  </figcaption>
+                </figure>
+              </a>
+            </article>`;
+}
+
+function renderAlbumRow(row, monthFor) {
+  const ratio = row.reduce((sum, photo) => sum + photo.ratio, 0);
+  const slots = row.map(photo => `minmax(0, ${photo.ratio.toFixed(5)}fr)`).join(" ");
+  const limit = Math.min(84, Math.max(43, ratio * (row.length === 2 ? 34 : 31) + 2.5 * (row.length - 1)));
+  const cards = row.map(photo => {
+    const portion = photo.ratio / ratio;
+    const sizes = `(max-width: 22.7rem) 100vw, (max-width: 52rem) ${photo.wide ? "100vw" : "48vw"}, min(${Math.ceil(94 * portion)}vw, ${Math.ceil(limit * portion)}rem)`;
+    return atlasCard(photo.entry, { photo, sizes, month: monthFor.get(photo.entry) });
+  });
+  return `            <div class="album-row${row.length === 2 ? " album-row--pair" : ""}" style="--album-columns: ${slots}; --album-width: ${limit.toFixed(1)}rem">
+${cards.join("\n")}
+            </div>`;
+}
+
 export function renderJournalAtlas(list) {
   const recent = list.slice(0, 5);
   const earlier = list.slice(recent.length);
+  const monthFor = new Map();
+  const years = new Set(list.map(entry => entry.date.slice(0, 4)));
+  const monthName = new Intl.DateTimeFormat("ru-RU", { month: "long", timeZone: "UTC" });
+  const months = list.flatMap((entry, index) => {
+    const month = entry.date.slice(0, 7);
+    if (index && list[index - 1].date.startsWith(month)) return [];
+    monthFor.set(entry, month);
+    const name = monthName.format(new Date(`${month}-01T12:00:00Z`));
+    const year = years.size > 1 ? ` ${month.slice(0, 4)}` : "";
+    return [`<a href="#m-${month}">${name[0].toUpperCase()}${name.slice(1)}${year}</a>`];
+  });
   const sizes = ["(max-width: 34rem) calc(100vw - 36px), (max-width: 52rem) 62vw, 55vw",
     "(max-width: 34rem) calc(100vw - 36px), (max-width: 52rem) 62vw, 31vw",
     "(max-width: 34rem) calc(100vw - 36px), (max-width: 52rem) 70vw, 31vw",
@@ -517,31 +598,19 @@ export function renderJournalAtlas(list) {
             </div>
             <div class="journal-atlas__introduction">
               <p>${text("Пять последних записей. Рыба, детали, жизнь лавки — в авторском кадре.")}</p>
-              ${earlier.length ? `<a class="editorial-link" href="#journal-earlier">Ранее в журнале${harpoon}</a>` : ""}
+              ${earlier.length ? `<a class="editorial-link" href="#journal-earlier"><span>Ранее в журнале</span>${harpoon}</a>` : ""}
+              ${months.length > 1 ? `<nav class="journal-atlas__months" aria-label="Записи по месяцам">${months.join("")}</nav>` : ""}
             </div>
           </header>
           <div class="journal-atlas__grid">
-${recent.map((entry, index) => `            <article class="journal-index-entry atlas-record atlas-record--${index + 1}" id="journal-entry-${entry.id}" tabindex="-1">
-              <a class="journal-index-entry__link" href="${entry.id}/" aria-labelledby="entry-title-${entry.id}" aria-describedby="entry-date-${entry.id}">
-                <figure>
-                  ${image(entry, "../", sizes[index], false, index === 0)}
-                  <figcaption>
-                    <time id="entry-date-${entry.id}" datetime="${entry.date}">${date(entry)}</time>
-                    <h2 id="entry-title-${entry.id}">${journalTitle(entry.title)}</h2>
-                    <span class="atlas-record__read">Читать запись${harpoon}</span>
-                  </figcaption>
-                </figure>
-              </a>
-            </article>`).join("\n")}
+${recent.map((entry, index) => atlasCard(entry, { index, sizes: sizes[index], month: monthFor.get(entry) })).join("\n")}
           </div>
 ${earlier.length ? `          <section class="journal-atlas__earlier" id="journal-earlier" aria-labelledby="journal-earlier-title" tabindex="-1">
-            <header class="journal-atlas__archive-heading">
-              <div><p class="page-intro__eyebrow">${text(`${earlier.length} более ранних записей`)}</p><h2 id="journal-earlier-title">Ранее в журнале</h2></div>
-              <a class="editorial-link" href="#journal">К свежим записям${harpoon}</a>
-            </header>
-            <div class="ship-log__grid">
-${renderJournal(earlier, "earlier")}
+            <h2 class="visually-hidden" id="journal-earlier-title">Ранее в журнале</h2>
+            <div class="journal-album">
+${albumRows(earlier).map(row => renderAlbumRow(row, monthFor)).join("\n")}
             </div>
+            <div class="journal-atlas__back"><a class="editorial-link" href="#journal">К свежим записям${harpoon}</a></div>
           </section>` : ""}
           <aside class="journal-atlas__source" aria-label="Авторский канал">
             <p>${text("Поставки, рецепты и жизнь лавки — от самого капитана. Свежие записи — в телеграм-канале, ранние — на странице лавки в Facebook.")}</p>

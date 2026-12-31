@@ -1,16 +1,14 @@
-/* Selected Photoatlas: shared page entry, complete photographs, then a calm archive.
-   Only the journal entrance uses these rules; stories and catalog results retain
-   their own reading roles. */
+/* The five opening photographs and the album share their captions and links.
+   Journal search results and individual stories keep their own layout. */
 .journal-atlas {
   --atlas-column-gap: clamp(1.5rem, 3.4vw, 3rem);
   --atlas-row-gap: clamp(3rem, 5vw, 5rem);
   --atlas-heading-size: clamp(2rem, 1.1rem + 2vw, 3.5rem);
-  --atlas-folio-size: clamp(3rem, 1.8rem + 3vw, 5.5rem);
   padding-block: var(--page-intro-space) var(--section-gap);
 }
 .journal-atlas__header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 27rem);
   align-items: last baseline;
   gap: var(--section-gap);
   margin-bottom: var(--section-gap);
@@ -18,11 +16,27 @@
 .journal-atlas .page-intro__title em { display: block; font-weight: 400; }
 .journal-atlas .page-intro__title { overflow-wrap: normal; hyphens: manual; }
 .journal-atlas__introduction { text-align: right; }
-.journal-atlas__count {
-  display: block;
-  color: var(--brass);
-  font: italic 400 var(--atlas-folio-size) / 1 var(--serif);
+.journal-atlas__introduction > a { display: inline-flex; }
+.journal-atlas__introduction > a span { width: max-content; min-width: 0; }
+.journal-atlas__months {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
 }
+.journal-atlas__months a {
+  display: block;
+  min-height: 44px;
+  padding-block: max(0px, (44px - 1.25em) / 2);
+  min-width: 44px;
+  max-width: 100%;
+  font: 500 var(--text-interface) / 1.25 var(--sans);
+  color: var(--text-link);
+  text-underline-offset: .24em;
+  text-decoration-thickness: .06em;
+  overflow-wrap: anywhere;
+}
+.journal-atlas__months a:hover { text-decoration-thickness: .14em; }
 .journal-atlas__introduction p {
   max-width: 26ch;
   margin: 1.5rem 0 .5rem auto;
@@ -34,17 +48,17 @@
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: var(--atlas-row-gap) var(--atlas-column-gap);
 }
-.journal-atlas .atlas-record { min-width: 0; padding: 0; border: 0; }
+.journal-atlas .journal-index-entry { min-width: 0; padding: 0; border: 0; }
 .atlas-record--1 { grid-column: 1 / 8; }
 .atlas-record--2 { grid-column: 9 / 13; margin-top: 8rem; }
 .atlas-record--3 { grid-column: 2 / 6; }
 .atlas-record--4 { grid-column: 7 / 12; margin-top: 7rem; }
 .atlas-record--5 { grid-column: 3 / 11; }
-.journal-atlas .atlas-record > a { display: block; text-decoration: none; }
-.atlas-record figure { margin: 0; }
-.atlas-record figure img { display: block; width: 100%; height: auto; }
-.atlas-record figcaption { margin-top: 1rem; }
-.journal-atlas .atlas-record h2 {
+.journal-atlas .journal-index-entry > a { display: block; text-decoration: none; }
+.journal-atlas figure { margin: 0; }
+.journal-atlas figure img { display: block; width: 100%; height: auto; }
+.journal-atlas figcaption { margin-top: 1rem; }
+.journal-atlas .journal-index-entry h2 {
   max-width: 36ch;
   margin: .5rem 0;
   font: 400 var(--atlas-heading-size) / 1.1 var(--serif);
@@ -61,34 +75,90 @@
   color: var(--text-link);
   font: 500 var(--text-interface) / 1.5 var(--sans);
 }
-.journal-atlas .atlas-record > a:is(:hover, :focus-visible) h2 { color: var(--text-link); text-decoration: none; }
-.atlas-record > a:is(:hover, :focus-visible) .atlas-record__read { text-decoration: underline; text-underline-offset: .2em; }
-.journal-atlas__earlier { margin-top: var(--section-gap); scroll-margin-top: 6rem; }
-.journal-atlas__archive-heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: last baseline;
-  justify-content: space-between;
-  gap: 1.5rem 3rem;
-  padding-top: var(--section-gap);
-  margin-bottom: 1rem;
-  border-top: 1px solid var(--line);
-}
-.journal-atlas__archive-heading h2 { margin: 0; font: 400 var(--atlas-heading-size) / 1.1 var(--serif); }
-.journal-atlas__archive-heading .page-intro__eyebrow { margin-bottom: 1rem; }
-.journal-atlas__source { margin-top: var(--section-gap); }
+.journal-atlas .journal-index-entry > a:is(:hover, :focus-visible) :is(h2, h3) { color: var(--text-link); text-decoration: none; }
+.journal-atlas .journal-index-entry > a:is(:hover, :focus-visible) .atlas-record__read { text-decoration: underline; text-underline-offset: .2em; }
+.journal-atlas__earlier { margin-top: var(--atlas-row-gap); }
+.journal-atlas__back { display: flex; justify-content: flex-end; margin-top: 2rem; }
+.journal-atlas__source { margin-top: 3rem; }
 .journal-atlas__source p { margin-bottom: .5rem; color: var(--muted); }
 .journal-atlas__source .editorial-link { flex-wrap: wrap; }
-/* Wrap the older rows when enlarged text no longer fits beside a thumbnail. */
-.journal-atlas__earlier .journal-index-entry__link { display: flex; flex-wrap: wrap; }
-.journal-atlas__earlier .journal-index-entry__link img { width: clamp(6rem, 26vw, 12rem); max-width: 100%; }
-.journal-atlas__earlier .journal-index-entry__link > div { min-width: 0; flex: 1 1 10rem; }
+
+/* The ratios are also the column weights, so both portraits and landscapes
+   keep their full frame and share a baseline without a fixed crop. */
+.journal-album {
+  --photo-gap: clamp(1.25rem, 2.7vw, 2.7rem);
+  --album-title: clamp(1.6rem, 1rem + 1.32vw, 2.35rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(3rem, 5.35vw, 5.5rem);
+  container-type: inline-size;
+}
+.album-row {
+  display: grid;
+  grid-template-columns: var(--album-columns);
+  gap: var(--photo-gap);
+  align-items: start;
+  width: min(100%, var(--album-width));
+  margin-inline: auto;
+}
+.album-row--pair { --album-title: clamp(1.8rem, 1rem + 1.85vw, 2.85rem); }
+.album-photo { container-type: inline-size; }
+.album-photo time { display: block; line-height: 1.4; overflow-wrap: anywhere; }
+.journal-atlas .album-photo h3 {
+  margin: .46rem 0 .3rem;
+  max-width: 29ch;
+  font: 400 var(--album-title) / 1.11 var(--serif);
+  letter-spacing: -.015em;
+  overflow-wrap: anywhere;
+  hyphens: manual;
+}
+.album-photo .atlas-record__read { gap: .8rem; line-height: 1.3; overflow-wrap: anywhere; }
+.album-photo .atlas-record__read svg { flex-shrink: 0; }
+.album-quote {
+  margin: .95rem 0 .25rem;
+  max-width: 36ch;
+  font: italic 400 clamp(1.35rem, 1rem + .85vw, 1.95rem) / 1.22 var(--serif);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 65rem) {
+  .album-photo { --album-title: clamp(1.45rem, 1rem + 1vw, 1.85rem); }
+  .album-quote { font-size: clamp(1.25rem, 1rem + .65vw, 1.5rem); }
+}
+@media (min-width: 52.01rem) {
+  @container (width < 16rem) {
+    .journal-atlas .album-photo h3 { font-size: 1.625rem; }
+  }
+}
+@media (max-width: 54rem) {
+  .album-photo .atlas-record__read { flex-wrap: wrap; }
+}
 @media (max-width: 52rem) {
   .journal-atlas__header { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
   .journal-atlas__introduction { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; text-align: left; }
   .journal-atlas__introduction p { flex: 1 1 12rem; max-width: 28ch; margin: 0; }
   .journal-atlas__introduction > a { flex-basis: 100%; }
-  .journal-atlas__count { font-size: 3.5rem; }
+  .journal-atlas__months { width: 100%; justify-content: start; }
+  .journal-album {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2.55rem clamp(1rem, 3.1vw, 1.6rem);
+    align-items: start;
+  }
+  .album-row { display: contents; }
+  .album-photo { --album-title: clamp(1.31rem, .98rem + 1.2vw, 1.8rem); }
+  .album-photo--wide {
+    --album-title: clamp(1.65rem, 1.1rem + 2vw, 2.05rem);
+    grid-column: 1 / -1;
+    width: min(100%, calc(var(--photo-ratio) * 25rem));
+    justify-self: center;
+  }
+  .album-photo figcaption { margin-top: .67rem; }
+  .journal-atlas .album-photo h3 { margin: .35rem 0 0; }
+  .album-photo .atlas-record__read { margin-top: 0; }
+  .album-quote { font-size: clamp(1.42rem, 1.125rem + 1vw, 1.95rem); }
+  @container (width < 20.75rem) {
+    .album-photo { grid-column: 1 / -1; }
+  }
   .atlas-record--1 { grid-column: 1 / 9; }
   .atlas-record--2 { grid-column: 5 / 13; margin-top: 0; }
   .atlas-record--3 { grid-column: 1 / 10; }
@@ -98,4 +168,19 @@
 @media (max-width: 34rem) {
   .journal-atlas__grid { grid-template-columns: minmax(0, 1fr); }
   .journal-atlas .atlas-record { grid-column: 1; margin: 0; }
+}
+@media (max-width: 40rem) {
+  .album-photo .atlas-record__read { gap: .4rem; }
+  .journal-atlas .album-photo:not(.album-photo--wide) h3 { text-wrap: pretty; }
+}
+@media (max-width: 32rem) {
+  .journal-atlas__months { max-width: 23rem; column-gap: .72rem; justify-content: space-between; }
+  .journal-atlas__months a { font-size: var(--text-meta); }
+}
+@media (max-width: 22.7rem) {
+  .journal-album { grid-template-columns: minmax(0, 1fr); }
+  .album-photo { --album-title: 1.6rem; }
+}
+@media (max-width: 22rem) {
+  .journal-atlas__months { justify-content: flex-start; column-gap: 1.35rem; }
 }

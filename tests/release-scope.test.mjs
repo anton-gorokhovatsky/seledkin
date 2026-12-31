@@ -588,3 +588,25 @@ test("only the shared label and standalone harpoon ink can use the button optics
     assert.equal(change(other).scope, "full");
   }
 });
+
+test("only the journal album and its own styles use the journal and caption checks", () => {
+  const area = content => `<main><!-- shared:journal-archive:start -->${content}<!-- shared:journal-archive:end --></main>`;
+  const html = { path: "journal/index.html", before: area("<p>Снимок</p>"), after: area('<div class="journal-album">Снимок</div>') };
+  const css = { path: "journal/atlas.css", before: ".journal-atlas { display:block }", after: "@media (max-width: 52rem) { .album-row { display: contents; gap: calc(1rem + .5vw) } }" };
+  for (const changes of [[html], [css], [html, css]]) {
+    assert.deepEqual(selectReleaseChecks(changes), { scope: "scoped", grep: "@journal|@typographic-copy" });
+  }
+  for (const extra of ["<script>init()</script>", '<img onload="start()">', "<style>body{display:none}</style>"]) {
+    assert.equal(classifyRelease([css, { ...html, after: area(extra) }]), "full");
+  }
+  for (const after of [html.after + "<footer></footer>", html.after.repeat(2), null]) {
+    assert.equal(classifyRelease([css, { ...html, after }]), "full");
+  }
+  for (const after of [":root { --ink: red }", ".album-photo, body { color:red }", ".album-row + footer { display:none }",
+    ".album-row { background:url(image.jpg) }", null]) {
+    assert.equal(classifyRelease([html, { ...css, after }]), "full");
+  }
+  for (const path of ["journal/archive.js", "assets/new.webp", "assets/site.js"]) {
+    assert.equal(classifyRelease([html, css, { path }]), "full");
+  }
+});

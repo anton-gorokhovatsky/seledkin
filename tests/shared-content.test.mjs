@@ -3,7 +3,7 @@ import { editorialPath, recipeForEntry } from "../scripts/recipe-content.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { entries, journalEntries, homeJournalEntries, mobileHomeEntries, selectHomeEntries, resolveHomeProduct, renderMobileHero, renderJournal, renderMenu, renderFooter, renderTheme, renderJournalPage } from "../scripts/site-content.mjs";
+import { entries, journalEntries, homeJournalEntries, mobileHomeEntries, selectHomeEntries, resolveHomeProduct, renderMobileHero, renderJournal, renderJournalAtlas, renderMenu, renderFooter, renderTheme, renderJournalPage } from "../scripts/site-content.mjs";
 import { checkHomePreviews } from "../scripts/check-editorial-release.mjs";
 import { isSocialTagRow } from "./helpers/editorial-prose.mjs";
 
@@ -86,8 +86,7 @@ test("every page initializes analytics once through the guarded shared module", 
 test("one journal edit propagates to all views without shortening its prose", () => {
   assert.equal(new Set(entries.map(entry => entry.id)).size, entries.length);
   const changed = { ...journalEntries[0], title: "Проверка общего заголовка", product: "Проверка продукта" };
-  for (const view of ["hero", "preview", "archive", "search"]) {
-    const html = renderJournal([changed], view);
+  for (const html of [renderJournalAtlas([changed]), ...["hero", "preview", "search"].map(view => renderJournal([changed], view))]) {
     assert.ok(html.includes(changed.title));
     assert.ok(html.includes(`${changed.id}/`));
     assert.ok(html.includes(changed.image));
@@ -143,5 +142,40 @@ test("@prices every story is shareable and preserves author text outside approve
       const source = (entry.source?.url ?? `https://t.me/kapitanseledkin/${entry.id}`).replaceAll("&", "&amp;");
       assert.ok(page.includes(`href="${source}"`), "The complete original stays linked");
     }
+  }
+});
+
+test("the album keeps dates, original opening quotations and month destinations when the first five rotate", () => {
+  const future = { ...journalEntries[0], id: 99998, date: "2027-01-01" };
+  for (const list of [journalEntries, [future, ...journalEntries], journalEntries.slice(0, 6)]) {
+    const html = renderJournalAtlas(list);
+    assert.deepEqual([...html.matchAll(/id="journal-entry-(\d+)"/g)].map(m => Number(m[1])), list.map(entry => entry.id));
+    const months = [...new Set(list.map(entry => entry.date.slice(0, 7)))];
+    if (months.length > 1) {
+      assert.deepEqual([...html.matchAll(/href="#m-([\d-]+)"/g)].map(m => m[1]), months);
+      for (const month of months) {
+        const first = list.find(entry => entry.date.startsWith(month));
+        assert.ok(html.includes(`id="m-${month}" href="${first.id}/"`));
+      }
+    }
+    const quotes = list.slice(5).filter(entry => entry.albumQuote);
+    assert.equal((html.match(/<blockquote/g) ?? []).length, quotes.length);
+    for (const entry of quotes) {
+      const opening = entry.body.split("</p>")[0].slice(3).replace(/<br\s*\/?>\s*/g, "<br>");
+      const block = html.split(`id="journal-entry-${entry.id}"`)[1].split("</article>")[0];
+      assert.ok(block.includes(`cite="${entry.id}/">«${opening.replace(/\.$/, "")}»`));
+    }
+    if (list[0] === future) {
+      assert.match(html, /Январь\s2027/);
+      assert.match(html, /Декабрь\s2026/);
+    }
+  }
+});
+
+test("an album ends a cycle with pairs or triples even as the next posts arrive", () => {
+  for (const count of [57, 62]) {
+    const list = Array.from({ length: count }, (_, index) => ({ ...journalEntries[0], id: 1000 + index }));
+    const rows = renderJournalAtlas(list).split('<div class="album-row').slice(1);
+    assert.ok(rows.every(row => [2, 3].includes(row.match(/<article /g).length)));
   }
 });
