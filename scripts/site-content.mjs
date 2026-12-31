@@ -879,13 +879,13 @@ function radioEpisode(audio) {
   const alternate = audio.site === "SoundCloud" ? ` data-alternate="${escape(audio.url)}"` : "";
   const topics = audio.chapters.map(chapter => {
     const start = chapter.start - offset;
-    return `<a class="subject" id="chapter-${chapter.id}" href="${escape(radioHref(audio, chapter))}" data-start="${start}" data-end="${chapter.end - offset}"><span class="line">${text(chapter.label)}</span><span class="clock">${audioTime(start)}</span></a>`;
+    return `<a class="subject" id="chapter-${chapter.id}" href="${escape(radioHref(audio, chapter))}" data-start="${start}" data-end="${chapter.end - offset}"><span class="line control-label">${text(chapter.label)}</span><span class="clock control-label">${audioTime(start)}</span></a>`;
   });
   return `<li class="episode" id="audio-${audio.id}" data-duration="${duration}" data-offset="${offset}" data-profile="${audio.profile}"${alternate}>
               <div class="record">
                 <h4><a class="listen" href="${escape(radioHref(audio))}">
                   <span class="round" aria-hidden="true"><svg viewBox="0 0 32 32" width="30" height="30"><path class="play" d="M10 5.8Q10 4.4 11.45 5.2L28 15.1Q29.5 16 28 16.9L11.45 26.8Q10 27.6 10 26.2Z"/><path class="pause" d="M8 6h6v20H8zM18 6h6v20h-6z"/></svg></span>
-                  <span class="title">${text(audio.label)}</span>
+                  <span class="title control-label">${text(audio.label)}</span>
                   <span class="meta"><time datetime="${audio.recordingDate}">${date({ date: audio.recordingDate })}</time><span class="length">${audioTime(duration)}</span><span class="continue" hidden></span></span>
                 </a></h4>
                 <a class="station" href="${escape(audio.stationUrl ?? audio.url)}" aria-label="${escape(stationName)} на радио «Говорит Москва», ${date({ date: audio.recordingDate })}">${text(stationName)}</a>
@@ -919,14 +919,14 @@ export function renderAudioLibrary() {
                 <span class="now" aria-hidden="true">0:00</span>
                 <span class="end" aria-hidden="true"></span>
                 <div class="actions">
-                 <button type="button" class="rewind" aria-label="Назад на 15 секунд" title="Назад на 15 секунд">−15 с</button>
-                 <button type="button" class="forward" aria-label="Вперёд на 15 секунд" title="Вперёд на 15 секунд">+15 с</button>
-                 <button type="button" class="restart">С начала</button>
+                 <button type="button" class="rewind" aria-label="Назад на 15 секунд" title="Назад на 15 секунд"><span class="control-label">−15 с</span></button>
+                 <button type="button" class="forward" aria-label="Вперёд на 15 секунд" title="Вперёд на 15 секунд"><span class="control-label">+15 с</span></button>
+                 <button type="button" class="restart"><span class="control-label">С начала</span></button>
                  <label class="rate"><span class="radio-sr">Скорость воспроизведения</span><select title="Скорость воспроизведения">${[0.75,1,1.25,1.5,2].map(v=>`<option value="${v}"${v===1?' selected':''}>${String(v).replace('.',',')}×</option>`).join('')}</select></label>
                 </div>
                </div>
                <p class="notice" role="status"></p>
-               <div class="failure" hidden><button type="button" class="retry">Повторить</button><a class="external">Открыть запись</a></div>
+               <div class="failure" hidden><button type="button" class="retry"><span class="control-label">Повторить</span></button><a class="external">Открыть запись</a></div>
               </div>
              </template>
             <p class="founder-source__channels">Другие записи с Олегом — на <a href="https://www.youtube.com/channel/UCPc0ClmcBq3GXT2FAmMQy7A/videos">YouTube</a> и <a href="https://soundcloud.com/kapitanseledkin">SoundCloud</a>.</p>

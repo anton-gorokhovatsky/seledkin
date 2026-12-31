@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { catalog } from "../../assets/catalog-data.js";
 import { catalogPrice } from "../../assets/catalog-model.js";
+import { typographText } from "../../assets/typography.js";
 import { homeJournalEntries as currentJournal, mobileHomeEntries, resolveHomeProduct } from "../../scripts/site-content.mjs";
 const currentProducts = mobileHomeEntries.map(entry => resolveHomeProduct(entry).product);
 
@@ -76,18 +77,25 @@ test("mobile order keeps the pictured product through selection and messenger ha
   await expect(order).toHaveAttribute("open", "");
   await page.keyboard.press(testInfo.project.name === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
   await expect(order.getByRole("link").first()).toBeFocused();
-  const products = currentProducts.map(product => product.name);
-  for (const name of products) {
+  // Compare the complete product on separate lines, with the shop’s typography
+  // (including non-breaking spaces), even after navigating to the messenger.
+  const expectProduct = (url, product) => {
+    const lines = [typographText(product.name), product.description && typographText(product.description),
+      catalogPrice(product.price)].filter(Boolean);
+    const draft = url.searchParams.get("text");
+    expect(draft.split("\n").slice(1, -1)).toEqual(lines);
+    expect(draft).not.toMatch(/(?:Вес|Количество):/);
+  };
+  for (const product of currentProducts) {
+    const name = product.name;
     await expect(page.locator(".afisha__name")).toHaveText(name);
-    const price = await page.locator(".afisha__price").textContent();
+    await expect(page.locator(".afisha__price")).toHaveText(catalogPrice(product.price));
     for (const [selector, host] of [[".afisha__order-telegram", "t.me"], [".afisha__order-whatsapp", "wa.me"]]) {
       const link = order.locator(selector);
       await expect(link).toBeVisible();
       const url = new URL(await link.getAttribute("href"));
       expect(url.hostname).toBe(host);
-      expect(url.searchParams.get("text").replace(/\s+/gu, " ")).toContain(name);
-      expect(url.searchParams.get("text")).toContain(price);
-      expect(url.searchParams.get("text")).not.toMatch(/(?:Вес|Количество):/);
+      expectProduct(url, product);
     }
     expect(new URL(page.url()).hash).toBe("");
     await page.locator(".afisha__frame").press("ArrowRight");
@@ -98,7 +106,7 @@ test("mobile order keeps the pictured product through selection and messenger ha
   await page.route("https://wa.me/**", route => route.fulfill({ contentType: "text/html", body: "Messenger destination" }));
   await order.locator(".afisha__order-whatsapp").click();
   await expect(page).toHaveURL(/^https:\/\/wa\.me\/79166751452\?text=/);
-  expect(new URL(page.url()).searchParams.get("text")).toContain(products[2]);
+  expectProduct(new URL(page.url()), currentProducts[2]);
 
   const fallback = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
   const plain = await fallback.newPage();
@@ -106,7 +114,7 @@ test("mobile order keeps the pictured product through selection and messenger ha
   await plain.locator(".afisha__order summary").click();
   for (const link of await plain.locator(".afisha__order a").all()) {
     await expect(link).toBeVisible();
-    expect(new URL(await link.getAttribute("href")).searchParams.get("text")).toContain(products[0]);
+    expectProduct(new URL(await link.getAttribute("href")), currentProducts[0]);
   }
   await fallback.close();
 });
