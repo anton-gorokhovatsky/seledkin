@@ -1722,6 +1722,13 @@ summary:has(> .control-label)::after {
   text-decoration: none;
 }
 .watch-catch__photo img { display: block; width: 100%; height: auto; }
+@media (min-width: 61.25rem) {
+  @container (max-width: 21.5rem) {
+    .watch-catch__item a { grid-template-columns: minmax(0, 1fr); }
+    .watch-catch__photo { height: 11rem; }
+    .watch-catch__photo img { height: 100%; width: auto; max-width: 100%; object-fit: contain; object-position: left top; }
+  }
+}
 .watch-catch__caption {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -1932,6 +1939,12 @@ summary:has(> .control-label)::after {
 .recipe-sequence { width: min(100%, 40rem); margin: clamp(2.5rem, 5vw, 4rem) 0; }
 .recipe-sequence figcaption { margin-top: 0.75rem; }
 .recipe-current { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.journal-reading {
+  display: grid;
+  justify-items: start;
+  margin-top: 2rem;
+}
+.journal-story .journal-reading > h2,
 .journal-story .recipe-current > h2 { margin: 0 0 .5rem; color: var(--muted); font: 400 var(--text-meta) / 1.5 var(--sans); }
 .recipe-current .meal-product h3 { margin-bottom: .25rem; }
 .recipe-current .meal-product p { margin-bottom: .5rem; }
@@ -4949,30 +4962,28 @@ a.site-menu__brand {
   margin-bottom: 0;
 }
 .journal-preview__list {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(1.5rem, 4vw, 4rem);
+  display: flex;
+  gap: clamp(1.25rem, 2.7vw, 2.7rem);
 }
 .journal-preview__entry {
   display: grid;
+  flex: var(--photo-ratio) 1 0%;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr;
-  gap: 1.25rem;
+  gap: 1rem;
   min-width: 0;
   color: var(--ink);
   text-decoration: none;
 }
 .journal-preview__media {
-  display: flex;
-  height: clamp(15rem, 25vw, 23rem);
-  align-items: start;
+  aspect-ratio: var(--photo-ratio);
+  align-self: start;
 }
 .journal-preview__entry img {
-  width: auto;
-  height: auto;
-  max-height: 100%;
-  max-width: 100%;
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
-  object-position: left top;
 }
 .journal-preview__copy {
   display: flex;
@@ -5145,6 +5156,7 @@ a.site-menu__brand {
     flex-direction: column;
   }
   .journal-preview__list {
+    display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 1.5rem;
   }
@@ -5153,14 +5165,8 @@ a.site-menu__brand {
     grid-template-rows: auto;
     gap: 1.25rem;
   }
-  .journal-preview__media {
-    height: auto;
-    align-items: start;
-  }
-  .journal-preview__entry img {
-    width: 100%;
-    height: auto;
-  }
+  .journal-preview__media { aspect-ratio: auto; }
+  .journal-preview__entry img { height: auto; }
   .journal-preview__entry h3 {
     font-size: clamp(1.35rem, 4.7vw, 1.75rem);
     margin-bottom: .5rem;
@@ -5322,7 +5328,14 @@ a.site-menu__brand {
   }
 }
 
-/* One compact archive; each selected story keeps its complete author material. */
+/* Keep the item and the route back to the full catalog on short screens. */
+@media (max-height: 26rem) {
+  .catalog-list--product .catalog-category { padding-top: 1rem; }
+  .catalog-list--product .catalog-category-header { flex-flow: row wrap; align-items: baseline; gap: .5rem 1rem; margin-bottom: .5rem; }
+  .catalog-list--product .catalog-category-header h3 { font-size: clamp(1.5rem, 3vw, 2.25rem); }
+}
+
+/* Journal results inside the catalog. */
 .journal-index-entry {
   min-width: 0;
   padding-block: clamp(1.35rem, 2.5vw, 2rem);
@@ -5376,12 +5389,16 @@ a.site-menu__brand {
 .catalog-journal .journal-index-entry :is(h2, h3) {
   font-size: clamp(1.35rem, 1.1rem + 0.8vw, 2rem);
 }
+.catalog-journal .journal-index-entry {
+  padding-block: clamp(1.1rem, 1.6vw, 1.5rem);
+  border-bottom: 0;
+}
 .catalog-journal .journal-index-entry__link {
   display: flex;
   flex-wrap: wrap;
 }
 .catalog-journal .journal-index-entry__link img {
-  width: 5rem;
+  width: clamp(5rem, 12vw, 9rem);
   max-width: 100%;
   align-self: flex-start;
 }

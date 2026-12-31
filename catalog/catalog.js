@@ -89,8 +89,11 @@ function writeUrl(replace = false) {
   }
 }
 
+const orderingProduct = () => location.hash === `#order-${activeProduct}`;
+
 function render(animate = false) {
   closeAdvicePreview();
+  list.classList.toggle("catalog-list--product", Boolean(activeProduct) && !orderingProduct());
   let visibleCount = 0;
   let totalProducts = 0;
   for (const category of categories) {
@@ -118,7 +121,9 @@ function render(animate = false) {
   }
   let journalCount = 0;
   for (const entry of journalEntries) {
-    entry.hidden = !query.trim() || !matchesSearch(entry.dataset.searchText, query);
+    entry.hidden = activeProduct
+      ? !entry.dataset.journalProducts.split(" ").includes(activeProduct)
+      : !query.trim() || !matchesSearch(entry.dataset.searchText, query);
     if (!entry.hidden) journalCount += 1;
   }
   journal.hidden = journalCount === 0;
@@ -162,6 +167,7 @@ list.addEventListener("change", event => {
     if (/^#(?:product|order)-/.test(url.hash)) url.hash = url.hash.replace(/^(#(?:product|order)-).+/, `$1${activeProduct}`);
   }
   history.replaceState(packageState(), "", url);
+  if (activeProduct) render();
 });
 
 filters.addEventListener("click", (event) => {
@@ -213,9 +219,18 @@ function restore() {
     if (!product || product.hidden || targetId !== activeProduct) return;
     const summary = product.querySelector("summary");
     const focusTarget = product.closest("[data-product-family]") ?? product;
-    const ordering = location.hash === `#order-${targetId}`;
+    const ordering = orderingProduct();
     if (ordering) summary.parentElement.open = true;
-    focusTarget.scrollIntoView({ block: "start", behavior: "instant" });
+    // Fit the catalog reset above the item when possible. On short screens
+    // reserve just the fixed header, without the product's extra anchor margin.
+    const inset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+    const space = innerHeight - inset;
+    const card = focusTarget.getBoundingClientRect();
+    const resetTop = reset.getBoundingClientRect().top;
+    let top = card.top;
+    if (!ordering && card.bottom - resetTop <= space) top = resetTop;
+    if (ordering && card.height > space) top = summary.getBoundingClientRect().top;
+    window.scrollBy({ top: top - inset, behavior: "instant" });
     (ordering ? summary : focusTarget).focus({ preventScroll: true });
   });
 }

@@ -332,3 +332,70 @@ test("month links reach the first matching story and keep the reading place on r
     await expect(page.locator(".album-photo img").first()).toBeInViewport();
   }
 });
+
+test("a product shows the stories that name this exact item and a clear route back to the catalog @catalog @journal", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("journal/687/");
+  await page.locator('.recipe-current a[href*="product=sturgeon-soup"]').click();
+  const reset = page.getByRole("button", { name: "Весь каталог", exact: true });
+  const soup = page.locator("#product-sturgeon-soup");
+  await expect(soup).toBeFocused();
+  await expect(soup).toBeInViewport({ ratio: 1 });
+  await expect(reset).toBeInViewport({ ratio: 1 });
+  await expect(reset).toBeVisible();
+  await expect.poll(() => reset.evaluate(button => {
+    const r = button.getBoundingClientRect();
+    return [r.left + 4, r.right - 4].every(x => button.contains(document.elementFromPoint(x, r.top + r.height / 2)));
+  })).toBe(true);
+  await page.locator("#journal-entry-687 a").click();
+  await expect(page).toHaveURL(/\/journal\/687\/$/);
+  await page.goBack();
+  await expect(soup).toBeVisible();
+  await reset.click();
+  await expect(page.getByRole("searchbox")).toHaveValue("");
+  await expect(page.locator("[data-catalog-journal]")).toBeHidden();
+  await page.goBack();
+  await expect(page.locator("#journal-entry-687")).toBeVisible();
+  await page.goto("catalog/?product=prepared-fish-004");
+  await expect(page.locator("#journal-entry-711")).toBeVisible();
+  await expect(page.locator("#journal-entry-702")).toBeHidden();
+});
+
+test("a journal story leads to the main ingredient's advice and recipe without changing the original @journal @recipes", async ({ page }) => {
+  await page.goto("journal/712/");
+  const reading = page.getByRole("complementary", { name: "Рецепты и советы Олега" });
+  for (const [title, path] of [["Как выбрать палтуса", "588"], ["Стейки палтуса", "375"]]) {
+    const next = reading.getByRole("link", { name: title, exact: true });
+    await next.press("Enter");
+    await expect(page).toHaveURL(new RegExp("/recipes/" + path + "/$"));
+    await expect(page.locator("main h1")).toHaveText(title);
+    await page.goBack();
+    await expect(reading).toBeVisible();
+  }
+  await page.goto("journal/710/");
+  await expect(page.locator(".journal-reading a")).toHaveAttribute("href", "../../recipes/facebook-2018-02-16-herring/");
+});
+
+test("short screens land below the fixed menu on the product or the requested order @catalog", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 330 });
+  await page.goto("catalog/?product=sturgeon-soup#product-sturgeon-soup");
+  const product = page.locator("#product-sturgeon-soup");
+  await expect(product).toBeFocused();
+  await expect(product).toBeInViewport({ ratio: 1 });
+  const menu = page.locator("[data-menu-toggle]:visible");
+  const underMenu = async () => {
+    const { y, height } = await menu.boundingBox();
+    return y + height;
+  };
+  const reset = page.locator("[data-catalog-reset]");
+  await expect(reset).toBeInViewport({ ratio: 1 });
+  expect((await reset.boundingBox()).y).toBeGreaterThanOrEqual(await underMenu());
+  await expect(page.locator(".catalog-category-header:visible")).toBeInViewport({ ratio: 1 });
+  await reset.focus();
+  await expect(reset).toBeInViewport({ ratio: 1 });
+  await page.goto("catalog/?product=caviar-004#order-caviar-004");
+  const order = page.locator("#order-caviar-004");
+  await expect(order).toBeFocused();
+  await expect(order).toBeInViewport({ ratio: 1 });
+  expect((await order.boundingBox()).y).toBeGreaterThanOrEqual(await underMenu());
+});

@@ -128,3 +128,25 @@ test("changed typographic copy preserves narrow reflow and enlarged text @typogr
     await context.close();
   }
 });
+
+test("the three recipe previews leave room for whole words at the start of the desktop layout @recipes @typographic-copy", async ({ page }) => {
+  await page.setViewportSize({ width: 980, height: 920 });
+  await page.goto("?audit=recipe-captions#watch-catch");
+  await page.evaluate(() => document.fonts.ready);
+  const cards = page.locator(".watch-catch__item");
+  await expect(cards).toHaveCount(3);
+  for (const card of await cards.all()) {
+    const label = card.locator(".watch-catch__name");
+    const words = (await label.textContent()).replaceAll("\u00ad", "").match(/\p{L}+/gu) ?? [];
+    for (const word of words.filter(word => /^(?:сковороде|Предельно|Командир)$/iu.test(word))) {
+      expect(await label.evaluate(wordBreaks, word), word).toEqual([]);
+    }
+    const frame = await card.locator("img").evaluate(async img => {
+      await img.decode();
+      const r = img.getBoundingClientRect();
+      return { difference: Math.abs(r.width / r.height - img.naturalWidth / img.naturalHeight), bottom: r.bottom };
+    });
+    expect(frame.difference).toBeLessThan(.01);
+    expect((await label.boundingBox()).y).toBeGreaterThan(frame.bottom);
+  }
+});

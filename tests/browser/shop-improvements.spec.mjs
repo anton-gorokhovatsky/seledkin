@@ -96,6 +96,8 @@ test("journal previews keep whole photographs, aligned desktop reading lines and
         expect(Math.abs(row.date.y - rows[0].date.y)).toBeLessThan(1);
         expect(Math.abs(row.link.y - rows[0].link.y)).toBeLessThan(1);
         expect(row.image.height).toBeGreaterThan(250);
+        expect(row.date.y - row.image.bottom).toBeGreaterThanOrEqual(12);
+        expect(row.date.y - row.image.bottom).toBeLessThanOrEqual(24);
       }
     }
     if (enlarged) for (const row of rows) expect(row.date.y).toBeGreaterThan(row.image.bottom);

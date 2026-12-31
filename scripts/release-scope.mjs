@@ -447,10 +447,16 @@ function cssTags(before, after, recipeSheet = false) {
           : recipeSheet && /^\s*(?:\.(?:recipes?-)[\w-]+|\[data-recipe-)[^,]*$/.test(selector) ? "@recipes"
           : /^\s*\.contacts-source(?=[\s_.#[:]|$)/.test(selector) ? "@contacts"
           : /^\s*\.catalog-(?:[\w-]+)(?=[\s.#[:]|$)/.test(selector) ? "@catalog"
+          : /^\s*\.journal-preview__(?:list|entry(?:\s+img)?|media)\s*$/.test(selector) ? "@hero-journal"
+          : /^\s*\.watch-catch__(?:item\s+a|photo(?:\s+img)?)\s*$/.test(selector) ? "@recipes"
+          : [".journal-reading", ".journal-story .journal-reading > h2"].includes(selector.trim()) ? "@journal"
+          : selector.trim() === ".journal-story .recipe-current > h2" ? "@recipes"
           : /^\s*\.(?:journal-historical|recipe-archive-note)(?=[\s_.#[:]|$)/.test(selector) ? "@journal"
           : /^\s*(?:\[data-desktop-editorial\]\s+)?\.source-hero__journal(?=[\s_.#[:\-]|$)/.test(selector) && !/[+~]|:has\(/.test(selector) ? "@hero-journal"
           : /^\s*\.afisha(?=[\s_.#[:]|$)/.test(selector) ? "@afisha" : null;
         if (!tag) return null;
+        if (selector.trim() === ".journal-story .recipe-current > h2") tags.add("@journal");
+        if (/^\s*\.(?:journal-preview|watch-catch)__(?:list|entry|media|item|photo)\b/.test(selector)) tags.add("@typographic-copy");
         tags.add(tag);
       }
     }

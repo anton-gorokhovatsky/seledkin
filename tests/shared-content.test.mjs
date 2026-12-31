@@ -179,3 +179,17 @@ test("an album ends a cycle with pairs or triples even as the next posts arrive"
     assert.ok(rows.every(row => [2, 3].includes(row.match(/<article /g).length)));
   }
 });
+
+test("each product points back to exactly the dated stories with a current link to it", () => {
+  const catalog = readFileSync(new URL("../catalog/index.html", import.meta.url), "utf8");
+  const results = [...catalog.matchAll(/id="journal-entry-([^"]+)"[^>]*data-journal-products="([^"]*)"/g)];
+  assert.equal(results.length, journalEntries.length);
+  for (const { id } of journalEntries) {
+    const story = readFileSync(new URL(`../journal/${id}/index.html`, import.meta.url), "utf8");
+    const group = story.match(/<section class="recipe-current"[\s\S]*?<\/section>/)?.[0] ?? "";
+    const direct = [...group.matchAll(/\?product=([^#&"]+)/g)].map(match => match[1]);
+    const reverse = results.find(match => match[1] === String(id));
+    assert.ok(reverse, `catalog search missing story ${id}`);
+    assert.deepEqual(reverse[2].split(" ").filter(Boolean), direct, `product mismatch for story ${id}`);
+  }
+});

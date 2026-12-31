@@ -251,6 +251,11 @@ function journalVariants(entry) {
   return variants;
 }
 
+function journalPhotoRatio(entry) {
+  const { width, height } = journalVariants(entry).at(-1);
+  return width / height;
+}
+
 export function image(entry, root, sizes, deferred = false, hero = false, { journalStack = false } = {}) {
   const variants = journalVariants(entry);
   const srcset = variants.map(item => `${root}assets/${item.file} ${item.width}w`).join(", ");
@@ -431,9 +436,9 @@ export function renderJournal(list, view) {
               </a>
 ${renderHeroJournalProduct(entry, index)}
             </div>`;
-    if (view === "preview") return `            <a class="journal-preview__entry" href="journal/${id}/" aria-labelledby="journal-preview-${id}">
+    if (view === "preview") return `            <a class="journal-preview__entry" href="journal/${id}/" aria-labelledby="journal-preview-${id}" style="--photo-ratio: ${journalPhotoRatio(entry).toFixed(5)}">
               <div class="journal-preview__media">
-                ${image(entry, "", "(max-width: 22rem) calc(100vw - 36px), (max-width: 61.1875rem) min(32vw, 224px), 368px")}
+                ${image(entry, "", "(max-width: 22rem) calc(100vw - 36px), (max-width: 61.1875rem) min(32vw, 224px), min(43vw, 40rem)")}
               </div>
               <div class="journal-preview__copy">
                 <time datetime="${entry.date}">${date(entry)}</time>
@@ -443,7 +448,7 @@ ${renderHeroJournalProduct(entry, index)}
             </a>`;
     if (view === "search") {
       const root = "../";
-      return `            <article class="journal-index-entry" id="journal-entry-${id}" tabindex="-1" data-journal-result data-search-text="${text(`${entry.title} ${entry.product}`)}" hidden>
+      return `            <article class="journal-index-entry" id="journal-entry-${id}" tabindex="-1" data-journal-result data-journal-products="${journalProducts(entry).map(({ product }) => product.id).join(" ")}" data-search-text="${text(`${entry.title} ${entry.product}`)}" hidden>
               <a class="journal-index-entry__link" href="../journal/${id}/" aria-labelledby="entry-title-${id}">
                 ${image(entry, root, "(max-width: 61.1875rem) min(26vw, 192px), 192px")}
                 <div>
@@ -470,7 +475,7 @@ ${renderHeroJournalProduct(entry, index)}
     const reading = (body, { first = true, last = true, heading = "" } = {}) => `<div class="ship-log-entry__content">
       ${first && entry.imageCaption ? `<p class="source-caption">${text(entry.imageCaption)}</p>` : ""}${heading}${first ? archiveNote : ""}
       <div class="ship-log-entry__body">${body}</div>
-      ${last ? renderCurrentCatalogContext(entry) + actions : ""}
+      ${last ? renderCurrentCatalogContext(entry) + actions + (recipe ? "" : renderJournalReading(entry)) : ""}
     </div>`;
     const body = journalBody(entry);
     let story;
@@ -508,10 +513,7 @@ ${renderHeroJournalProduct(entry, index)}
 // Keep the chosen photograph and its original proportions at every size.
 // Work from the oldest end so a new post only regroups the start of the album.
 function albumRows(entries) {
-  const photos = entries.map(entry => {
-    const { width, height } = journalVariants(entry).at(-1);
-    return { entry, ratio: width / height, length: plain(entry.title).length };
-  });
+  const photos = entries.map(entry => ({ entry, ratio: journalPhotoRatio(entry), length: plain(entry.title).length }));
   // Give quotations and long captions their own line on small screens.
   const needsRoom = photo => photo.entry.albumQuote || photo.length >= 54;
   for (let i = photos.length - 1; i >= 0;) {
@@ -673,16 +675,34 @@ function currentCatalogContext(products, label, headingId) {
   </section>`;
 }
 
+// Both directions use the same product identity, including the package.
+function journalProducts(entry) {
+  const source = entry.source?.url ?? `https://t.me/kapitanseledkin/${entry.id}`;
+  const primaryId = heroJournalProductId(entry);
+  return catalog.flatMap(category => category.items
+    .filter(product => entry.catalogProductIds?.includes(product.id) || product.source === source)
+    .map(product => ({ category, product })))
+    .sort((a, b) => Number(b.product.id === primaryId) - Number(a.product.id === primaryId));
+}
+
+function renderJournalReading(entry) {
+  const subject = journalProducts(entry).find(({ product }) => product.id === heroJournalProductId(entry));
+  if (!subject) return "";
+  const links = productRecipeLinks(subject.category, subject.product);
+  if (!links.length) return "";
+  const label = links.length > 1 ? "Рецепты и советы Олега" : links[0].kind === "recipe" ? "Рецепт Олега" : "Совет Олега";
+  return `
+    <aside class="journal-reading" aria-labelledby="journal-reading-title">
+      <h2 id="journal-reading-title">${text(label)}</h2>
+      ${links.map(item => `<a class="editorial-link" href="../../${editorialPath(item.id)}">${text(item.title)}${harpoon}</a>`).join("\n      ")}
+    </aside>`;
+}
+
 function renderCurrentCatalogContext(entry) {
   const recipe = recipes.find(item => item.id === entry.id);
   if (!recipe) {
-    const source = entry.source?.url ?? `https://t.me/kapitanseledkin/${entry.id}`;
-    const primaryId = heroJournalProductId(entry);
-    const products = catalog.flatMap(category => category.items
-      .filter(product => entry.catalogProductIds?.includes(product.id) || product.source === source)
-      .map(product => ({ category: category.slug, product })))
-      .sort((a, b) => Number(b.product.id === primaryId) - Number(a.product.id === primaryId))
-      .map(({ category, product }) => ({ category, name: product.name, description: product.description }));
+    const products = journalProducts(entry)
+      .map(({ category, product }) => ({ category: category.slug, name: product.name, description: product.description }));
     return currentCatalogContext(products, "Из этой записи", "journal-current-title");
   }
   return currentCatalogContext(recipe.products,

@@ -610,3 +610,17 @@ test("only the journal album and its own styles use the journal and caption chec
     assert.equal(classifyRelease([html, css, { path }]), "full");
   }
 });
+
+test("the home photo groups and journal reading links stay within their own browser scenarios", () => {
+  const css = after => ({ path: "assets/styles.css", before: "", after });
+  const journal = css(".journal-preview__entry img { width: 100%; }");
+  const recipe = css("@media (min-width:61.25rem) { @container (max-width:21.5rem) { .watch-catch__item a { display:grid; } } }");
+  const reading = css(".journal-reading { display:grid; } .journal-story .journal-reading > h2, .journal-story .recipe-current > h2 { margin:0; }");
+  assert.deepEqual(selectReleaseChecks([journal]), { scope: "scoped", grep: "@hero-journal|@typographic-copy" });
+  assert.deepEqual(selectReleaseChecks([recipe]), { scope: "scoped", grep: "@recipes|@typographic-copy" });
+  assert.deepEqual(selectReleaseChecks([reading]), { scope: "scoped", grep: "@journal|@recipes" });
+  for (const selector of [".journal-preview__entry + footer", ".journal-preview__media:has(nav)",
+    ".watch-catch__photo ~ header", ".watch-catch__name", ".journal-reading a, body", ".recipe-current > h2"]) {
+    assert.equal(classifyRelease([css(selector + " { color:red; }")]), "full", selector);
+  }
+});
