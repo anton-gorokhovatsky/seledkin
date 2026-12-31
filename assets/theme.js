@@ -45,8 +45,6 @@ function initTheme() {
   const colorScheme = window.matchMedia("(prefers-color-scheme: dark)");
   const toggles = [...document.querySelectorAll("[data-theme-toggle]")];
   const choices = [...document.querySelectorAll("[data-theme-choice]")];
-  const themeLogos = [...document.querySelectorAll("[data-theme-logo]")];
-  const themeVideos = [...document.querySelectorAll("[data-theme-video]")];
   const themeColor = document.querySelector('meta[name="theme-color"]');
   let explicitTheme =
     root.dataset.themeSource === "explicit"
@@ -67,7 +65,7 @@ function initTheme() {
   }
 
   function renderThemeMedia(isDark) {
-    for (const video of themeVideos) {
+    for (const video of document.querySelectorAll("[data-theme-video]")) {
       if (!(video instanceof HTMLVideoElement)) continue;
 
       const nextPoster = isDark ? video.dataset.posterDark : video.dataset.posterLight;
@@ -95,7 +93,7 @@ function initTheme() {
     root.style.colorScheme = theme;
     if (themeColor) themeColor.content = isDark ? "#0e202b" : "#ffffff";
 
-    for (const logo of themeLogos) {
+    for (const logo of document.querySelectorAll("[data-theme-logo]")) {
       const source = logoSource(logo, isDark);
       if (source && logo.getAttribute("src") !== source) {
         logo.setAttribute("src", source);
@@ -119,6 +117,8 @@ function initTheme() {
       new CustomEvent("seledkin:themechange", { detail: { theme } }),
     );
   }
+
+  document.addEventListener("shop:page", renderThemeControls);
 
   function scheduleNextShift() {
     if (scheduleTimer) window.clearTimeout(scheduleTimer);

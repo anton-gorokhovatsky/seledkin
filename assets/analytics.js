@@ -28,6 +28,11 @@ export function reachGoal(goal, params = {}) {
 }
 
 if (typeof document !== "undefined") {
+  document.addEventListener("shop:page", () => {
+    if (!enabled) return;
+    // A listening session changes pages without a new tag. Never forward search text.
+    try { window.ym?.(70820554, "hit", location.pathname, { title: document.title }); } catch {}
+  });
   document.addEventListener("shop:goal", event => reachGoal(event.detail.goal, event.detail.params));
   document.addEventListener("click", event => {
     if (event.defaultPrevented) return;

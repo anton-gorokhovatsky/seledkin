@@ -1,9 +1,9 @@
-const heroVideo = document.querySelector("[data-hero-video]");
+let heroVideo;
 const menuVideo = document.querySelector("[data-menu-sea-video]");
 const menu = document.querySelector("[data-menu]");
 const toggles = [...document.querySelectorAll("[data-sea-toggle]")];
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-const mobileAfisha = document.querySelector(".afisha") ? matchMedia("(max-width: 61.1875rem)") : null;
+const mobileAfisha = matchMedia("(max-width: 61.1875rem)");
 const connection = navigator.connection;
 // Explicit consent is scoped to this page. A new visit honours the current data preference again.
 let requestedPlayback = false;
@@ -75,7 +75,7 @@ function sync(video, visible) {
 }
 
 export function syncHeroVideo() {
-  sync(heroVideo, readyToPlay && heroVisible && !mobileAfisha?.matches && (!menu || menu.hidden));
+  sync(heroVideo, heroVideo?.isConnected && readyToPlay && heroVisible && !mobileAfisha?.matches && (!menu || menu.hidden));
 }
 export function syncMenuSeaVideo() {
   sync(menuVideo, Boolean(menu && !menu.hidden));
@@ -97,12 +97,17 @@ for (const button of toggles) button.addEventListener("click", () => {
   try { localStorage.setItem("seledkin-sea-paused", String(paused)); } catch {}
   syncAll();
 });
-for (const video of [heroVideo, menuVideo]) {
+function watchVideo(video) {
   video?.addEventListener("loadeddata", () => {
     if (!dataBlocked() && !reducedMotion.matches) video.classList.add("is-ready");
   });
 }
-if (heroVideo instanceof HTMLVideoElement) {
+watchVideo(menuVideo);
+export function setupHomeSea() {
+  const video = document.querySelector("[data-hero-video]");
+  if (!video || heroVideo) return;
+  heroVideo = video;
+  watchVideo(heroVideo);
   const section = heroVideo.closest(".source-hero");
   if ("IntersectionObserver" in window) {
     new IntersectionObserver(([entry]) => {
@@ -125,6 +130,7 @@ if (heroVideo instanceof HTMLVideoElement) {
     }));
   });
 }
+setupHomeSea();
 reducedMotion.addEventListener("change", syncAll);
 mobileAfisha?.addEventListener("change", syncAll);
 document.addEventListener("visibilitychange", syncAll);

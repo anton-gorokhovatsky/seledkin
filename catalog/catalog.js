@@ -5,6 +5,7 @@ import { setupOrderList } from "../assets/order-list.js";
 import { setupProductTelegramOrders } from "../assets/order-message.js";
 import { revealChange } from "../assets/interaction-feedback.js";
 
+const catalogPath = location.pathname;
 const search = document.querySelector("[data-catalog-search]");
 const filters = document.querySelector("[data-catalog-filters]");
 const select = document.querySelector("[data-catalog-select]");
@@ -210,13 +211,17 @@ allCategories.addEventListener("click", () => {
   reportSearch("broaden");
   search.focus();
 });
-function restore() {
+function restore(event) {
+  if (!list.isConnected || location.pathname !== catalogPath) return;
   readUrl();
   render();
+  // A product URL may also point at the order list. Respect that explicit
+  // destination even if a frame for the product is still queued.
+  if (event?.detail?.returning || location.hash === "#order-list") return;
   const targetId = activeProduct;
   if (targetId) requestAnimationFrame(() => {
     const product = document.getElementById(`product-${targetId}`);
-    if (!product || product.hidden || targetId !== activeProduct) return;
+    if (!list.isConnected || !product || product.hidden || targetId !== activeProduct || location.hash === "#order-list") return;
     const summary = product.querySelector("summary");
     const focusTarget = product.closest("[data-product-family]") ?? product;
     const ordering = orderingProduct();
@@ -235,6 +240,7 @@ function restore() {
   });
 }
 window.addEventListener("popstate", restore);
+document.addEventListener("shop:page", restore);
 window.addEventListener("hashchange", restore);
 // Native fragment focus can follow the initial module render. Restore the
 // visible family once loading finishes, unless the visitor has moved elsewhere.

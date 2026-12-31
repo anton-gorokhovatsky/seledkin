@@ -3,6 +3,7 @@ import { countNoun } from "./typography.js";
 
 const chooser = document.querySelector("[data-recipe-chooser]");
 if (chooser) {
+  const directoryPath = location.pathname;
   const buttons = [...chooser.querySelectorAll("[data-ingredient]")];
   const records = [...document.querySelectorAll("[data-recipe-material]")];
   const opening = document.querySelector("[data-recipe-opening]");
@@ -25,6 +26,7 @@ if (chooser) {
     link.focus({ preventScroll: true });
   });
   function render(animate = false) {
+    if (!chooser.isConnected || location.pathname !== directoryPath) return;
     const requested = new URL(location.href).searchParams.get("ingredient");
     const ingredient = buttons.some(button => button.dataset.ingredient === requested) ? requested : "all";
     for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.ingredient === ingredient));
@@ -55,6 +57,7 @@ if (chooser) {
     } }));
   });
   window.addEventListener("popstate", () => render(true));
+  document.addEventListener("shop:page", () => render());
   render();
   chooser.hidden = false;
 }

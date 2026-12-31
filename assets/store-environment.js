@@ -3,7 +3,6 @@ import { storeClock, storeStatus } from "./store-time.js";
 import { seaLight } from "./sea-light.js";
 
 const root = document.documentElement;
-const statuses = [...document.querySelectorAll("[data-store-status]")];
 const footerHours = document.querySelector(".source-footer__hours");
 const footerLead = footerHours?.parentElement;
 const footerTitle = document.querySelector(".source-footer__heading h2");
@@ -14,16 +13,22 @@ const regularLead = footerLead ? [...footerLead.childNodes] : [];
 // and the build markers, and the footer has its own sentence punctuation.
 const hoursLabels = [
   document.querySelector("#menu-service-title"),
-  document.querySelector("#contacts [data-store-status]")?.parentElement,
   footerHours,
 ].filter(Boolean).map(element => [...element.childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.data.trim()))
   .filter(Boolean).map(node => ({ node, regular: node.data }));
-const deliveryNotice = document.querySelector(".delivery-waybill__notice");
-const deliveryThrough = deliveryNotice?.querySelector("[data-delivery-through]")?.dateTime;
-const deliveryOffers = document.querySelectorAll("[data-shop-delivery-through]");
-const deliverySchedule = deliveryOffers[0]?.dataset;
-const deliveryPaused = document.querySelector("[data-shop-delivery-paused]");
+const deliverySchedule = document.querySelector("[data-shop-delivery-through]")?.dataset;
 let timer, displayedDate;
+const trackedContacts = new WeakSet();
+function refreshPage() {
+  const contacts = document.querySelector("#contacts [data-store-status]")?.parentElement;
+  if (contacts && !trackedContacts.has(contacts)) {
+    const node = [...contacts.childNodes].find(n => n.nodeType === Node.TEXT_NODE && n.data.trim());
+    if (node) hoursLabels.push({ node, regular: node.data });
+    trackedContacts.add(contacts);
+  }
+  displayedDate = undefined;
+  update();
+}
 
 // These are calendar dates in Moscow. Use UTC for arithmetic on the date
 // keys so the viewer's time zone cannot move a holiday to a different day.
@@ -50,6 +55,10 @@ function update() {
   if (document.hidden) return;
   const now = new Date();
   const today = storeClock(now)?.date;
+  const deliveryNotice = document.querySelector(".delivery-waybill__notice");
+  const deliveryThrough = deliveryNotice?.querySelector("[data-delivery-through]")?.dateTime;
+  const deliveryOffers = document.querySelectorAll("[data-shop-delivery-through]");
+  const deliveryPaused = document.querySelector("[data-shop-delivery-paused]");
   if (deliveryThrough || deliverySchedule) {
     const resumes = deliverySchedule?.shopDeliveryResumes;
     const resumed = Boolean(today && resumes && today >= resumes);
@@ -83,7 +92,7 @@ function update() {
     }
     displayedDate = day;
   }
-  for (const node of statuses) {
+  for (const node of document.querySelectorAll("[data-store-status]")) {
     if (status && node.textContent !== status.label) node.textContent = status.label;
     node.hidden = !status;
   }
@@ -102,4 +111,5 @@ function update() {
 
 document.addEventListener("visibilitychange", update);
 window.addEventListener("pageshow", update);
-update();
+document.addEventListener("shop:page", refreshPage);
+refreshPage();

@@ -1,3 +1,5 @@
+import { archive, startNavigation } from "./radio-navigation.js";
+
 // Playback starts with a user gesture. Until then the archive is ordinary HTML.
 
 const root = document.querySelector(".radio");
@@ -125,6 +127,7 @@ function paint() {
     if (t >= chapter.start && t < chapter.end) el.setAttribute("aria-current", "true");
     else el.removeAttribute("aria-current");
   });
+  updateDock();
   if (current.mode === "error") {
     const link = $(".external");
     link.href = data.alternate
@@ -149,10 +152,12 @@ function state(name) {
           : "";
   if (name === "loading") {
     bufferHint = setTimeout(() => {
-      $(".notice").textContent = "Загружаем запись…";
+      notice.textContent = "Загружаем запись…";
+      updateDock();
     }, 700);
     timeout = setTimeout(() => fail(media), 20000);
   }
+  updateDock();
 }
 function clearMedia() {
   request++;
@@ -192,10 +197,94 @@ function diagram() {
     marks.append(marker);
   }
 }
+const list = root.querySelector(".recordings");
+const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+const transport = $(".transport");
+const scrub = $(".scrub");
+const notice = $(".notice");
+const turns = new Set();
+function settle() {
+  for (const move of turns) move.cancel();
+  turns.clear();
+  root.querySelector(".departing-wave")?.remove();
+}
+reduce.addEventListener("change", settle);
+window.addEventListener("resize", settle);
+document.addEventListener("visibilitychange", settle);
+
+// Measure the real controls, including wrapped buttons, plus one status line.
+// Keep longer errors local to the affected episode.
+function measureDeck() {
+  const space = transport.getBoundingClientRect().bottom - slot.getBoundingClientRect().top;
+  if (space <= 0) return;
+  const height = parseFloat(getComputedStyle(slot).marginTop) + space + parseFloat(getComputedStyle(notice).lineHeight);
+  list.style.setProperty("--deck-space", height + "px");
+  list.classList.add("measured");
+}
+
+function turn(el, frames, duration, easing) {
+  const move = el.animate(frames, { duration, easing });
+  turns.add(move);
+  move.onfinish = () => {
+    turns.delete(move);
+    if (el.classList.contains("departing-wave")) el.remove();
+  };
+}
+
+// The outgoing graphic has no actions or media. Capture the current visible
+// positions before cancelling an interrupted turn, including on a quick return.
+function beforeSwitch(trigger, next) {
+  const top = trigger.getBoundingClientRect().top;
+  const motion = !reduce.matches && !document.hidden && typeof slot.animate === "function";
+  const previous = root.querySelector(".departing-wave");
+  const incoming = previous && next.row.contains(previous) ? Number(getComputedStyle(previous).opacity) : 0;
+  const positions = [];
+  if (motion) {
+    const margin = slot.offsetHeight;
+    for (const block of root.querySelectorAll(".record, .topics, .radio-header, .founder-source__channels")) {
+      const rect = block.getBoundingClientRect();
+      if (rect.bottom > -margin && rect.top < innerHeight + margin) positions.push([block, rect.top]);
+    }
+  }
+  const opacity = Number(getComputedStyle(slot).opacity);
+  const y = slot.offsetTop;
+  settle();
+  if (motion) {
+    const wave = document.createElement("div");
+    wave.className = "scrub departing-wave";
+    wave.setAttribute("aria-hidden", "true");
+    wave.style.top = y + "px";
+    wave.style.setProperty("--done", slot.style.getPropertyValue("--done"));
+    wave.append(graph.cloneNode(true));
+    slot.parentElement.append(wave);
+    const style = getComputedStyle(root);
+    const ms = parseFloat(style.getPropertyValue("--feedback-duration"));
+    turn(wave, [{ opacity }, { opacity: 0 }], ms * 0.65, style.getPropertyValue("--ease-exit"));
+  }
+  return { top, positions, incoming };
+}
+
+function afterSwitch(trigger, { top, positions, incoming }) {
+  // On small screens the panel and topics stack. Hold the selected command
+  // under the pointer and let only the displaced neighbours settle.
+  const diff = trigger.getBoundingClientRect().top - top;
+  if (Math.abs(diff) > 1) window.scrollBy({ top: diff, behavior: "instant" });
+  if (!positions.length) return;
+  const style = getComputedStyle(root);
+  const duration = parseFloat(style.getPropertyValue("--reveal-duration"));
+  const ease = style.getPropertyValue("--ease-state");
+  const moves = positions.map(([el, y]) => [el, y - el.getBoundingClientRect().top]);
+  for (const [el, dy] of moves) {
+    if (Math.abs(dy) > 1) turn(el, [{ transform: "translateY(" + dy + "px)" }, { transform: "none" }], duration, ease);
+  }
+  turn(slot, [{ opacity: incoming }, { opacity: 1 }], parseFloat(style.getPropertyValue("--feedback-duration")),
+    style.getPropertyValue("--ease-enter"));
+}
+
 function activate(next, trigger) {
   if (current === next) return;
-  const y = trigger?.getBoundingClientRect().top,
-    old = current;
+  const old = current;
+  const change = trigger && beforeSwitch(trigger, next);
   if (old) {
     saveLive();
     clearMedia();
@@ -216,19 +305,7 @@ function activate(next, trigger) {
   diagram();
   state("paused");
   paint();
-  if (trigger) {
-    const diff = trigger.getBoundingClientRect().top - y;
-    if (Math.abs(diff) > 1) window.scrollBy({ top: diff, behavior: "instant" });
-  }
-}
-function bringIntoView() {
-  const area = current.row.querySelector(".record");
-  const rect = area.getBoundingClientRect();
-  if (rect.top < 0 || rect.bottom > innerHeight) {
-    const row = current.row.getBoundingClientRect();
-    if (row.height < innerHeight - 48) current.row.scrollIntoView({ block: "nearest", behavior: "instant" });
-    else if (rect.height < innerHeight - 32) area.scrollIntoView({ block: "nearest", behavior: "instant" });
-  }
+  if (change) afterSwitch(trigger, change);
 }
 function positionMedia() {
   if (!media) return;
@@ -289,7 +366,101 @@ function makeMedia() {
   positionMedia();
   return a;
 }
+// The archive owns playback. The compact controls always operate on that same
+// instance, including while a different section occupies the main element.
+let dock, dockTitle, dockTime, dockToggle, watchedRow;
+let listening = false;
+let onScreen = true;
+let visibility;
+function measureDock() {
+  const html = document.documentElement;
+  if (dock.hidden) html.style.removeProperty("--radio-height");
+  else html.style.setProperty("--radio-height", Math.ceil(dock.getBoundingClientRect().height) + "px");
+  document.dispatchEvent(new Event("shop:radio-resize"));
+}
+function updateDock() {
+  if (!dock || !current) return;
+  if (current !== watchedRow) {
+    watchedRow = current;
+    visibility?.disconnect();
+    // A long list of topics can remain visible well after Pause scrolls away.
+    visibility?.observe(current.button.querySelector(".round"));
+    onScreen = true;
+    dockTitle.querySelector("span").textContent = current.data.title;
+    dockTitle.href = new URL("#" + current.row.id, archive).href;
+    dockTitle.setAttribute("aria-label", "Вернуться к\u00a0эфиру «" + current.data.title + "»");
+  }
+  const hide = !listening || (root.isConnected && onScreen);
+  if (dock.hidden !== hide) {
+    dock.hidden = hide;
+    measureDock();
+  }
+  if (hide) return;
+  const playing = active(current);
+  const text = current.mode === "error" ? "Не удалось воспроизвести запись" :
+    current.mode === "ended" ? "Эфир закончился" :
+    current.mode === "loading" && notice.textContent ? notice.textContent :
+    clock(current.position) + " / " + clock(Math.round(current.data.duration));
+  if (dockTime.textContent !== text) dockTime.textContent = text;
+  const label = playing ? "Приостановить эфир" : current.mode === "error" ? "Повторить воспроизведение" :
+    current.mode === "ended" ? "Слушать с\u00a0начала" : "Продолжить эфир";
+  if (dockToggle.getAttribute("aria-label") !== label) {
+    dockToggle.setAttribute("aria-label", label);
+    dockToggle.querySelector("path").setAttribute("d", playing ? "M8 6h6v20H8zM18 6h6v20h-6z" : "M11 5 28 16 11 27Z");
+  }
+}
+
+function beginListening() {
+  listening = true;
+  if (dock) return;
+  dock = document.createElement("aside");
+  dock.className = "radio-dock";
+  dock.hidden = true;
+  dock.setAttribute("aria-label", "Радиоэфир с\u00a0Олегом");
+  dock.innerHTML = '<div class="source-shell">' +
+    '<button type="button" class="radio-dock__toggle"><svg viewBox="0 0 32 32" aria-hidden="true"><path/></svg></button>' +
+    '<a><span></span><span class="radio-dock__short">К\u00a0эфиру</span><small></small></a>' +
+    '<button type="button" class="radio-dock__close" aria-label="Остановить эфир и\u00a0закрыть плеер">' +
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5" stroke="currentColor" fill="none" stroke-width="1.7"/></svg>' +
+    '</button></div>';
+  document.body.append(dock);
+  dockToggle = dock.querySelector(".radio-dock__toggle");
+  dockTitle = dock.querySelector("a");
+  dockTime = dock.querySelector("small");
+  dockToggle.addEventListener("click", () => active(current) ? pause() : play());
+  dock.querySelector(".radio-dock__close").addEventListener("click", () => {
+    pause();
+    clearMedia();
+    listening = false;
+    updateDock();
+    document.querySelector("main").focus({ preventScroll: true });
+  });
+  if ("ResizeObserver" in window) new ResizeObserver(measureDock).observe(dock);
+  if ("IntersectionObserver" in window) {
+    visibility = new IntersectionObserver(entries => {
+      const entry = entries.at(-1);
+      if (!current.button.contains(entry.target)) return;
+      onScreen = entry.intersectionRatio >= 0.5;
+      updateDock();
+    }, { threshold: 0.5 });
+  }
+  document.addEventListener("focusin", event => {
+    if (document.documentElement.dataset.inputModality !== "keyboard" || dock.hidden ||
+        event.target.closest(".radio-dock, [data-menu], .radio-offline")) return;
+    requestAnimationFrame(() => {
+      if (document.activeElement !== event.target || dock.hidden) return;
+      const rect = event.target.getBoundingClientRect();
+      const limit = dock.getBoundingClientRect().top;
+      if (rect.bottom > limit && rect.height < limit) {
+        window.scrollBy({ top: rect.bottom - limit + 12, behavior: "instant" });
+      }
+    });
+  });
+  startNavigation({ enabled: () => listening, update: updateDock });
+}
+
 function play() {
+  beginListening();
   const a = media || makeMedia(),
     token = ++request;
   a.playbackRate = Number(speed.value);
@@ -321,7 +492,6 @@ for (const item of items) {
     activate(item, item.button);
     if (active(item)) pause();
     else play();
-    bringIntoView();
   });
   item.chapters.forEach((button, i) => {
     const chapter = item.data.chapters[i];
@@ -333,7 +503,6 @@ for (const item of items) {
       activate(item, button);
       seekTo(chapter.start);
       if (!active(item)) play();
-      bringIntoView();
     });
   });
 }
@@ -367,6 +536,13 @@ activate(
     items.find((t) => t.data.id === read(storageKey + "active")) ||
     items[0],
 );
+if ("ResizeObserver" in window) {
+  measureDeck();
+  const observer = new ResizeObserver(measureDeck);
+  observer.observe(transport);
+  observer.observe(scrub);
+  observer.observe(notice);
+}
 if (target)
   requestAnimationFrame(() =>
     document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: "start", behavior: "instant" }),

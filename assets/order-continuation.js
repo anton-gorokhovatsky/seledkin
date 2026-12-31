@@ -4,11 +4,11 @@ import { positionCount } from "./catalog-model.js";
 
 // Product-specific drafts keep their own destination. General order buttons
 // return a saved selection to the review/copy step before leaving the site.
-export function setupOrderContinuation() {
+export function setupOrderContinuation(scope = document) {
   const root = new URL("../", import.meta.url);
   const products = new Map(catalog.flatMap(category => category.items.map(product => [product.id, product])));
   const store = sharedOrderStore(products, catalog);
-  const links = [...document.querySelectorAll('a.source-button[href="https://t.me/+79166751452"], a.source-button[href="https://wa.me/79166751452"]')]
+  const links = [...scope.querySelectorAll('a.source-button[href="https://t.me/+79166751452"], a.source-button[href="https://wa.me/79166751452"]')]
     .filter(link => !link.closest("#order-list"))
     .map(link => ({ link, label: link.querySelector(".source-button__label") ?? link,
       original: link.getAttribute("href"), text: (link.querySelector(".source-button__label") ?? link).textContent,

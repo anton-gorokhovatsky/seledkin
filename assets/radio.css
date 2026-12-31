@@ -82,7 +82,32 @@
   list-style: none;
   padding: 0;
   margin: clamp(2.4rem, 4.4vw, 4.5rem) 0 0;
-  gap: clamp(2.7rem, 4.7vw, 5rem);
+  /* The player anchors the chosen button itself, including taps on a topic. */
+  overflow-anchor: none;
+  --row-space: clamp(2.7rem, 4.7vw, 5rem);
+  gap: var(--row-space);
+}
+
+/* In two columns the topics already occupy much of the player's space.
+   Share the remaining room with the gutter, so listening doesn't move titles. */
+@media (width > 54rem) {
+  .radio ul.recordings.measured {
+    --shared-space: min(3rem, 2.8vw);
+    row-gap: calc(var(--row-space) - var(--shared-space));
+  }
+  .radio .measured .topics { padding-bottom: var(--shared-space); }
+  .radio .episode:not(.active) .record::after {
+    display: block;
+    content: "";
+    height: var(--deck-space, 0px);
+  }
+}
+
+.radio .record { position: relative; }
+.radio .record .departing-wave {
+  position: absolute;
+  inset-inline: 0;
+  pointer-events: none;
 }
 .radio li.episode {
   display: grid;
@@ -383,13 +408,13 @@
   text-align-last: center;
   line-height: 1.5;
 }
+/* Keep one line for the delayed loading status, also on slow connections. */
 .radio .notice {
-  margin: 0.35rem 0 0;
+  min-block-size: 1lh;
+  margin: 0;
   font-size: var(--text-interface);
+  line-height: 1.5;
   color: var(--muted);
-}
-.radio .notice:empty {
-  display: none;
 }
 .radio .failure {
   display: flex;
@@ -442,7 +467,13 @@
 @media (max-width: 54rem) {
   .radio li.episode {
     grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
+    gap: 0;
+  }
+  /* The text slides over the panel while a stacked row opens or closes. */
+  .radio .topics {
+    position: relative;
+    padding-top: 1rem;
+    background: var(--paper);
   }
   .radio .radio-header {
     gap: 0.6rem;
@@ -452,9 +483,6 @@
   }
   .radio .topics p {
     margin-bottom: 0.3rem;
-  }
-  .radio .episode.active {
-    padding-block: 0;
   }
   .radio .deck {
     margin-top: 1rem;
@@ -550,4 +578,92 @@
     gap: .25rem;
   }
   .radio .subject::after { display: none; }
+}
+
+/* The footer and focused controls can always scroll clear of playback. */
+body:has(.radio-dock:not([hidden])) { padding-bottom: var(--radio-height); }
+:root[data-input-modality="pointer"] :is(main, main h1)[tabindex="-1"]:focus { outline: none; }
+.radio-dock, .radio-offline {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 62;
+  color: var(--ink);
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+  padding-block: .625rem calc(.625rem + env(safe-area-inset-bottom));
+}
+.radio-dock[hidden], .radio-offline[hidden] { display: none; }
+.radio-dock .source-shell {
+  container: dock / inline-size;
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 1.4vw, 1.1rem);
+}
+.radio-dock button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  cursor: pointer;
+}
+.radio-dock button.radio-dock__toggle {
+  color: var(--paper);
+  background: var(--text-link);
+}
+.radio-dock svg { width: 24px; height: 24px; fill: currentColor; }
+.radio-dock a {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .15rem 1rem;
+  align-items: baseline;
+  align-content: center;
+  min-height: 44px;
+  min-width: 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+.radio-dock a span {
+  font: 400 clamp(1.05rem, .9rem + .75vw, 1.4rem) / 1.15 var(--serif);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  text-decoration: underline;
+  text-underline-offset: .15em;
+  text-decoration-thickness: 1px;
+}
+.radio-dock__short { display: none; }
+@container dock (max-width: 15rem) {
+  .radio-dock a span:first-child { display: none; }
+  .radio-dock__short { display: inline; }
+}
+.radio-dock a:hover span, .radio-dock__close:hover { color: var(--text-link); }
+.radio-dock small {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font: 400 var(--text-meta) / 1.3 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+.radio-dock__close { margin-inline-start: auto; }
+.radio-offline {
+  bottom: var(--radio-height, 0px);
+  display: flex;
+  gap: .25rem 1.25rem;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: .5rem 1rem;
+  font-size: var(--text-interface);
+}
+.radio-offline a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text-link); }
+@media (max-width: 36rem) {
+  .radio-dock a { display: grid; grid-template-columns: minmax(0, 1fr); }
+}
+@media (forced-colors: active) {
+  .radio-dock button { border: 1px solid ButtonText; color: ButtonText; }
 }

@@ -65,7 +65,17 @@ test("the selected story continues from Oleg to three reasons and the complete a
       await expect(page.locator("main details")).toHaveCount(0);
       const library = page.locator(".founder-source__library");
       await expect(page.locator("#book-title")).toHaveText("«Москва и алкаши»");
-      await expect(page.locator("#book a")).toHaveAttribute("href", "https://libroroom.ru/catalog/knigi/KHudozhestvennaya-literatura/Russkaya-literatura/Moskva-i-alkashi.html");
+      await expect(page.getByRole("link", { name: "Книга в «Либроруме»" })).toHaveAttribute("href", "https://libroroom.ru/catalog/knigi/KHudozhestvennaya-literatura/Russkaya-literatura/Moskva-i-alkashi.html");
+      for (const [label, url] of [
+        ["«Околесица» — рассказ из книги", "https://telegra.ph/Okolesica-01-15"],
+        ["«Муха навсегда» — ещё один рассказ Олега", "https://telegra.ph/Muha-navsegda-08-30"],
+        ["Как выбрать и почистить селёдку", "https://otr-online.ru/programmy/sreda-obitaniya/seld-nauchim-vybirat-i-pravilno-chistit-46916.html"],
+        ["Как выбрать печень трески", "https://otr-online.ru/programmy/sreda-obitaniya/pechen-treski-chto-nam-pytayutsya-prodat-pod-vidom-etogo-delikatesa-49175.html"],
+      ]) {
+        const link = page.getByRole("link", { name: label });
+        await expect(link).toHaveAttribute("href", url);
+        await expect(link).toHaveAttribute("target", "_blank");
+      }
       const rendered = await library.locator("li").evaluateAll(rows => rows.map(row => ({
         id: row.id,
         station: row.querySelector(".station").href,
@@ -204,28 +214,30 @@ test("the portrait leads to the radio archive and Back returns to Oleg @about-st
   }
 });
 
+// A deterministic media double isolates the player from external services in CI.
+function installTestAudio() {
+  const tracks = [];
+  window.tracks = tracks;
+  window.Audio = class extends EventTarget {
+    constructor() {
+      super();
+      this.paused = true;
+      this.readyState = 1;
+      this.currentTime = 0;
+      tracks.push(this);
+    }
+    async play() {
+      this.paused = false;
+      this.dispatchEvent(new Event("playing"));
+    }
+    pause() { this.paused = true; }
+    removeAttribute() {}
+    load() {}
+  };
+}
+
 test("one player handles chapter offsets, resume, failure and keyboard controls without fetching on page load @about-story", async ({ page }) => {
-  // A deterministic media double isolates the player from external services in CI.
-  await page.addInitScript(() => {
-    const tracks = [];
-    window.tracks = tracks;
-    window.Audio = class extends EventTarget {
-      constructor() {
-        super();
-        this.paused = true;
-        this.readyState = 1;
-        this.currentTime = 0;
-        tracks.push(this);
-      }
-      async play() {
-        this.paused = false;
-        this.dispatchEvent(new Event("playing"));
-      }
-      pause() { this.paused = true; }
-      removeAttribute() {}
-      load() {}
-    };
-  });
+  await page.addInitScript(installTestAudio);
   await page.goto("about/?audit=local-player");
   const clip = olegSources.audio.find(audio => audio.startAt);
   const chapter = clip.chapters.at(-1);
@@ -272,4 +284,150 @@ test("one player handles chapter offsets, resume, failure and keyboard controls 
   }, clip.endAt);
   await expect(row.locator(".now")).toHaveText("0:00");
   expect(await page.evaluate(() => window.tracks.every(track => track.paused))).toBe(true);
+});
+
+test("switching episodes keeps the listener in place and cancels unfinished turns @about-story", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(installTestAudio);
+  await page.goto("about/?audit=radio-motion");
+  await page.evaluate(() => document.fonts.ready);
+  const rows = page.locator(".radio .episode");
+  const active = page.locator(".radio .episode.active");
+  const top = async locator => locator.evaluate(el => el.getBoundingClientRect().top);
+  const toStart = async (index, y) => rows.nth(index).evaluate((el, y) => {
+    scrollBy({ top: el.getBoundingClientRect().top - y, behavior: "instant" });
+  }, y);
+  const finish = () => page.locator(".radio").evaluate(root =>
+    Promise.allSettled(root.getAnimations({ subtree: true }).map(motion => motion.finished)));
+
+  await page.setViewportSize({ width: 1512, height: 862 });
+  await toStart(0, 70);
+  const positions = () => rows.evaluateAll(nodes => nodes.slice(0, 3).map(row =>
+    row.querySelector(".listen").getBoundingClientRect().top));
+  const start = await positions();
+  const scroll = await page.evaluate(() => scrollY);
+  for (const index of [0, 1, 2, 0, 2, 1]) {
+    const point = await rows.nth(index).locator(".round").boundingBox();
+    await page.mouse.click(point.x + point.width / 2, point.y + point.height / 2);
+    await expect(rows.nth(index)).toHaveClass(/playing/);
+    const now = await positions();
+    for (const [i, y] of start.entries()) expect(Math.abs(now[i] - y)).toBeLessThan(1);
+    expect(await page.evaluate(() => scrollY)).toBe(scroll);
+  }
+  await finish();
+  await expect(page.locator(".departing-wave")).toHaveCount(0);
+  await expect(page.locator(".deck")).toHaveCount(1);
+  expect(await page.evaluate(() => window.tracks.filter(track => !track.paused).length)).toBe(1);
+
+  // A buffering message can arrive after the panel has finished opening.
+  await page.evaluate(() => window.tracks.at(-1).dispatchEvent(new Event("waiting")));
+  await expect(active.locator(".notice")).toHaveText("Загружаем запись…");
+  expect(await positions()).toEqual(start);
+  await page.evaluate(() => window.tracks.at(-1).dispatchEvent(new Event("playing")));
+  await expect(active.locator(".notice")).toBeEmpty();
+  expect(await positions()).toEqual(start);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await toStart(2, 240);
+  const button = rows.nth(2).locator(".listen");
+  const y = await top(button);
+  await button.click();
+  await finish();
+  expect(Math.abs(await top(button) - y)).toBeLessThan(1.1);
+  await expect(active).toHaveId(await rows.nth(2).getAttribute("id"));
+
+  // Tapping the topic itself moves the panel above the chosen line. Browser
+  // scroll anchoring must not add another displacement (notably in WebKit).
+  const topic = rows.nth(1).locator(".subject").first();
+  await toStart(1, 198);
+  const topicY = await top(topic);
+  await topic.click();
+  await finish();
+  expect(Math.abs(await top(topic) - topicY)).toBeLessThan(1.1);
+  await expect(rows.nth(1)).toHaveClass(/playing/);
+
+  const otherTopic = rows.nth(2).locator(".subject").first();
+  await otherTopic.focus();
+  await otherTopic.press("Enter");
+  await expect(otherTopic).toBeFocused();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await rows.nth(0).locator(".listen").press("Enter");
+  await expect(rows.nth(0)).toHaveClass(/playing/);
+  await toStart(0, -130);
+  await expect(rows.nth(0)).toBeInViewport();
+  await expect(rows.nth(0).locator(".round")).not.toBeInViewport();
+  await expect(page.locator(".radio-dock__toggle")).toBeVisible();
+  await toStart(0, 80);
+  await expect(page.locator(".radio-dock")).toBeHidden();
+  await expect(page.locator(".departing-wave")).toHaveCount(0);
+  // WebKit reports completed zero-duration focus transitions until the next paint.
+  const moving = await page.locator(".radio").evaluate(el => el.getAnimations({ subtree: true })
+    .filter(animation => animation.playState !== "finished").map(animation => animation.effect.target.className));
+  expect(moving).toEqual([]);
+});
+
+async function listenAndNavigate(page, route) {
+  await page.addInitScript(installTestAudio);
+  await page.goto("about/?audit=radio-navigation");
+  await page.locator("#chapter-roe-holiday-259").press("Enter");
+  await expect(page.locator("#audio-roe-holiday")).toHaveClass(/playing/);
+  await page.locator("[data-menu-toggle]").click();
+  await page.locator('.site-menu__routes a[href$="/' + route + '/"]').click();
+}
+
+test("the same broadcast follows catalogue search, a recipe and history until closed @about-story", async ({ page }) => {
+  await listenAndNavigate(page, "catalog");
+  const dock = page.locator(".radio-dock");
+  await expect(dock).toBeVisible();
+  const search = page.locator("[data-catalog-search]");
+  await search.fill("икра горбуши");
+  await search.press("Enter");
+  await page.locator('main a[href*="/recipes/619/"]:visible').first().click();
+  await expect(page.locator(".journal-story-main")).toBeVisible();
+  await expect(page.locator(".site-menu__routes [aria-current]")).toHaveAttribute("href", /\/recipes\/$/);
+  await page.goBack();
+  await expect(search).toHaveValue("икра горбуши");
+  await page.goForward();
+  await expect(page.locator(".journal-story-main")).toBeVisible();
+  await dock.locator("a").press("Enter");
+  await expect(page.locator("#audio-roe-holiday .listen")).toBeFocused();
+  await expect(dock).toBeHidden();
+  await page.goBack();
+  await expect(dock).toBeVisible();
+  const playback = () => page.evaluate(() => window.tracks.map(track => [track.currentTime, track.paused]));
+  expect(await playback()).toEqual([[259, false]]);
+  await dock.locator(".radio-dock__toggle").press("Space");
+  expect(await playback()).toEqual([[259, true]]);
+  await dock.locator(".radio-dock__toggle").click();
+  expect(await playback()).toEqual([[259, false]]);
+  await dock.locator(".radio-dock__close").click();
+  await expect(dock).toBeHidden();
+  expect(await playback()).toEqual([[259, true]]);
+});
+
+test("retrying a page preserves the broadcast and the order list stays reachable from a product @about-story", async ({ page }) => {
+  await page.route("**/journal/", request => request.abort(), { times: 1 });
+  await listenAndNavigate(page, "journal");
+  const retry = page.locator(".radio-offline .retry");
+  await expect(retry).toBeFocused();
+  await expect(page).toHaveURL(/\/about\//);
+  await retry.press("Enter");
+  await expect(retry).toBeHidden();
+  await page.locator('.journal-index-entry__link[href$="721/"]').first().click();
+  await page.locator('.meal-product a[href*="catalog/"]').first().click();
+  const product = page.locator("#product-prepared-fish-004");
+  await expect(product).toBeFocused();
+  await product.locator("[data-order-add]").click();
+  const shortcut = page.locator(".catalog-order-shortcut");
+  const dock = page.locator(".radio-dock");
+  await expect(shortcut).toBeVisible();
+  const button = await shortcut.boundingBox();
+  expect(button.y + button.height).toBeLessThan((await dock.boundingBox()).y);
+  await shortcut.click();
+  const order = page.locator("#order-list");
+  await expect(page).toHaveURL(/#order-list$/);
+  await expect(shortcut).toBeHidden();
+  await expect(order).toBeFocused();
+  await expect(order.locator("input").first()).toBeInViewport();
+  expect(await page.evaluate(() => window.tracks.map(track => track.paused))).toEqual([false]);
 });

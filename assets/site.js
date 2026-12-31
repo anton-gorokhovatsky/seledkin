@@ -11,8 +11,6 @@ import "./footer-coral.js";
 const root = new URL("../", import.meta.url);
 const isHome = location.pathname === root.pathname || location.pathname === `${root.pathname}index.html`;
 setupOrderContinuation();
-setupMobileHero();
-if (isHome) setupAssortmentPreview();
 if (isHome && /^#journal-entry-\d+$/.test(location.hash)) {
   location.replace(new URL(`journal/${location.hash}`, root).href);
 }
@@ -37,19 +35,7 @@ if (menuVeil) {
 const inertBeforeMenu = new Map();
 let menuIsOpen = false;
 let menuAnimations = [];
-const map = document.querySelector("[data-map]");
-const mapFrame = map?.querySelector("iframe");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-const heroJournal = document.querySelector("[data-hero-journal]");
-const heroJournalStack = heroJournal?.querySelector("[data-hero-journal-stack]");
-const heroJournalCards = [
-  ...(heroJournal?.querySelectorAll("[data-hero-journal-card]") ?? []),
-];
-const heroJournalPrevious = heroJournal?.querySelector("[data-hero-journal-previous]");
-const heroJournalNext = heroJournal?.querySelector("[data-hero-journal-next]");
-const heroJournalAll = heroJournal?.querySelector("[data-hero-journal-all]");
-const heroJournalCounter = heroJournal?.querySelector("[data-hero-journal-counter]");
-const heroJournalStatus = heroJournal?.querySelector("[data-hero-journal-status]");
 const keyboardNavigationKeys = new Set([
   "Tab",
   "Enter",
@@ -276,6 +262,28 @@ if (menuButton && menu && menuClose) {
   menuButton.hidden = false;
 }
 
+document.addEventListener("shop:before-page", () => {
+  if (menuIsOpen) closeMenu({ instant: true });
+});
+
+// The listening session keeps a single home scene, including its slide and controls.
+if (isHome) setupHome();
+export function setupHome() {
+  setupMobileHero();
+  setupAssortmentPreview();
+const map = document.querySelector("[data-map]");
+const mapFrame = map?.querySelector("iframe");
+const heroJournal = document.querySelector("[data-hero-journal]");
+const heroJournalStack = heroJournal?.querySelector("[data-hero-journal-stack]");
+const heroJournalCards = [
+  ...(heroJournal?.querySelectorAll("[data-hero-journal-card]") ?? []),
+];
+const heroJournalPrevious = heroJournal?.querySelector("[data-hero-journal-previous]");
+const heroJournalNext = heroJournal?.querySelector("[data-hero-journal-next]");
+const heroJournalAll = heroJournal?.querySelector("[data-hero-journal-all]");
+const heroJournalCounter = heroJournal?.querySelector("[data-hero-journal-counter]");
+const heroJournalStatus = heroJournal?.querySelector("[data-hero-journal-status]");
+
 if (
   heroJournal instanceof HTMLElement &&
   heroJournalStack instanceof HTMLElement &&
@@ -472,4 +480,5 @@ if (mapFrame instanceof HTMLIFrameElement) {
     if (event.origin !== location.origin || event.source !== mapFrame.contentWindow) return;
     if (event.data?.type === "seledkin:map-escape") mapRoute?.focus();
   });
+}
 }

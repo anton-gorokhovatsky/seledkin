@@ -252,6 +252,7 @@
 html {
   scroll-behavior: smooth;
   scroll-padding-top: calc(var(--masthead-top-inset) + var(--masthead-control-size) + 1.25rem);
+  scroll-padding-bottom: max(var(--order-clearance, 0px), var(--radio-height, 0px));
 }
 
 body {
@@ -1356,9 +1357,14 @@ summary:has(> .control-label)::after {
   text-wrap: balance;
 }
 
+.founder-book__links {
+  display: grid;
+  justify-items: start;
+  margin-top: .75rem;
+}
+
 .founder-book .founder-source__source-link {
   color: var(--text-link);
-  margin-top: .75rem;
   font-size: var(--text-interface);
 }
 
@@ -5709,7 +5715,7 @@ a.site-menu__brand {
 :root[data-input-modality="keyboard"]:has(.catalog-order-shortcut:not([hidden])) {
   scroll-behavior: auto;
 }
-.catalog-order-shortcut { position: fixed; left: 50%; bottom: calc(1rem + env(safe-area-inset-bottom)); z-index: 60; flex-wrap: wrap; gap: min(.75rem, 12px); width: max-content; max-width: calc(100% - 32px); border: 1px solid var(--jelly-glass-border); border-radius: 3rem; background: var(--jelly-glass-surface); box-shadow: var(--jelly-glass-shadow); backdrop-filter: var(--jelly-glass-filter); -webkit-backdrop-filter: var(--jelly-glass-filter); transform: translateX(-50%); color: var(--ink); font-size: var(--text-interface); line-height: 1.25; text-decoration: none; }
+.catalog-order-shortcut { position: fixed; left: 50%; bottom: calc(1rem + var(--radio-height, env(safe-area-inset-bottom))); z-index: 60; flex-wrap: wrap; gap: min(.75rem, 12px); width: max-content; max-width: calc(100% - 32px); border: 1px solid var(--jelly-glass-border); border-radius: 3rem; background: var(--jelly-glass-surface); box-shadow: var(--jelly-glass-shadow); backdrop-filter: var(--jelly-glass-filter); -webkit-backdrop-filter: var(--jelly-glass-filter); transform: translateX(-50%); color: var(--ink); font-size: var(--text-interface); line-height: 1.25; text-decoration: none; }
 .catalog-order-shortcut__label { max-width: 100%; font-weight: 500; text-wrap: balance; }
 .catalog-order-shortcut__target { display: inline-flex; flex: none; align-items: center; gap: min(.75rem, 12px); }
 .catalog-order-shortcut__count { display: inline-grid; place-items: center; flex: none; min-width: 1.75rem; min-height: 1.75rem; padding: .2rem .4rem; border-radius: 2rem; background: var(--ink); color: var(--paper); font-size: .875em; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
