@@ -656,12 +656,9 @@ test("the Ship's Log is a manual, attributed selection of the latest posts", () 
   assert.match(journalPage.replaceAll("\u00ad", ""), /<h1 class="page-intro__title" id="journal-title">Судовой <em>журнал<\/em><\/h1>/);
   assert.equal((journalPage.match(/class="journal-index-entry(?:\s|")/g) ?? []).length, journalEntries.filter(entry => !recipeForEntry(entry.id)).length);
   for (const { id } of journalEntries.filter(entry => !recipeForEntry(entry.id))) {
-    assert.match(
-      journalPage,
-      new RegExp(
-        `<article[^>]+id="journal-entry-` + id + `"[^>]+tabindex="-1"\\s*>`,
-      ),
-    );
+    const card = journalPage.match(new RegExp(`<article\\b[^>]*\\sid="journal-entry-${id}"[^>]*>`))?.[0];
+    assert.ok(card, `Missing journal entry ${id}`);
+    assert.match(card, /\stabindex="-1"(?=\s|>)/);
   }
   assert.match(journalPage, /https:\/\/t\.me\/kapitanseledkin"/);
 
