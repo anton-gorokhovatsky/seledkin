@@ -874,7 +874,7 @@ export function renderAssortmentDirectory() {
 export function renderAudioLibrary() {
   return `<section class="founder-source__library source-shell" aria-labelledby="oleg-audio-title">
             <header class="founder-source__library-header">
-              <h3 id="oleg-audio-title">Архив радиоэфиров</h3>
+              <h3 id="oleg-audio-title" tabindex="-1">Архив радиоэфиров</h3>
               <p>Олег о рыбе и морепродуктах в программе «Провиант» на радио «Говорит Москва».</p>
               <p class="source-caption">Записи опубликованы на SoundCloud в январе 2021 года. Цены и сообщения о поставках относятся ко времени эфиров.</p>
             </header>

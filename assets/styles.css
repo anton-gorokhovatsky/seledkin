@@ -1316,9 +1316,15 @@ summary:has(> .control-label)::after {
 
 .founder-source__copy .source-caption {
   margin-top: .75rem;
-  margin-bottom: 2rem;
+  margin-bottom: 0;
   color: var(--muted);
   font-size: var(--text-meta);
+}
+
+.founder-source__copy .founder-source__source-link {
+  margin-bottom: 1.25rem;
+  color: var(--text-link);
+  font-size: var(--text-interface);
 }
 
 .founder-source__copy p {
@@ -1383,8 +1389,9 @@ summary:has(> .control-label)::after {
   font-size: var(--text-reading);
 }
 
+/* Leave the previous interview above the viewport on a direct archive jump. */
 .founder-source__library {
-  margin-top: var(--section-gap);
+  margin-top: calc(var(--section-gap) + var(--masthead-control-size));
   font-size: var(--text-body);
 }
 

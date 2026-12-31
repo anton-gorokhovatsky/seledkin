@@ -103,6 +103,18 @@ function onlyTypography(before, after) {
   return normalize(before) === normalize(after);
 }
 
+// The portrait gains one in-page link and a programmatically focusable
+// destination. Keep all other markup, including the audio URLs, byte-identical.
+function onlyAboutAudioJump(before, after) {
+  const caption = /(<div class="founder-source__copy">\s*<h2 id="founder-title">[^<]+<\/h2>\s*<p class="source-caption">[^<]+<\/p>)(\n[ \t]+)<p>/;
+  const link = '<a class="founder-source__source-link" href="#oleg-audio-title" aria-describedby="oleg-audio-title">Послушать Олега</a>';
+  const heading = '<h3 id="oleg-audio-title">';
+  if (!before || !after || !caption.test(before) || before.includes('href="#oleg-audio-title"')
+    || !before.includes(heading) || before.split('id="oleg-audio-title"').length !== 2) return false;
+  return after === before.replace(caption, '$1$2' + link + '$2<p>')
+    .replace(heading, '<h3 id="oleg-audio-title" tabindex="-1">');
+}
+
 // The accepted about-page change moves one literal archive after the three
 // reasons. Reconstruct its old boundaries; no copy, markup or other order may change.
 function onlyAboutStoryOrder(before, after) {
@@ -447,6 +459,7 @@ function cssTags(before, after, recipeSheet = false) {
           : recipeSheet && /^\s*(?:\.(?:recipes?-)[\w-]+|\[data-recipe-)[^,]*$/.test(selector) ? "@recipes"
           : /^\s*\.contacts-source(?=[\s_.#[:]|$)/.test(selector) ? "@contacts"
           : /^\s*\.catalog-(?:[\w-]+)(?=[\s.#[:]|$)/.test(selector) ? "@catalog"
+          : /^\s*\.founder-source__(?:copy \.(?:source-caption|founder-source__source-link)|library)\s*$/.test(selector) ? "@about-story"
           : /^\s*\.journal-preview__(?:list|entry(?:\s+img)?|media)\s*$/.test(selector) ? "@hero-journal"
           : /^\s*\.watch-catch__(?:item\s+a|photo(?:\s+img)?)\s*$/.test(selector) ? "@recipes"
           : [".journal-reading", ".journal-story .journal-reading > h2"].includes(selector.trim()) ? "@journal"
@@ -542,6 +555,8 @@ export function scopedBrowserTags(changes, explain = () => {}) {
       && onlyLinkedPrices({ path, before, after }, catalogChange, changes)) continue;
     if (/\.(?:js|html)$/.test(path) && before != null && after != null && resourceVersions(before) === resourceVersions(after)) {
       continue;
+    } else if (path === "about/index.html" && onlyAboutAudioJump(before, after)) {
+      tags.add("@about-story");
     } else if ((path === "journal/atlas.css" && onlyAtlasStyles(before) && onlyAtlasStyles(after))
       || (path === "journal/index.html" && before != null && after != null && onlyAtlasMarkup(before, after))) {
       tags.add("@journal");

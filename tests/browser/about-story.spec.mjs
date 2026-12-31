@@ -162,3 +162,36 @@ test("audio timestamps stay keyboard reachable and catalog return keeps the clos
     await context.close();
   }
 });
+
+test("the portrait leads to the radio archive and Back returns to Oleg @about-story", async ({ browser, baseURL }, testInfo) => {
+  const nextLink = testInfo.project.name === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  for (const width of [1440, 390]) {
+    const mobile = width === 390;
+    const page = await browser.newPage({
+      viewport: { width, height: 900 }, hasTouch: mobile, javaScriptEnabled: !mobile, reducedMotion: "reduce",
+    });
+    const url = baseURL + "about/?audit=radio-jump";
+    await page.goto(url);
+    await readyPhotos(page);
+    const jump = page.locator(".founder-source__copy").getByRole("link", { name: "Послушать Олега", exact: true });
+    const archive = page.getByRole("heading", { name: "Архив радиоэфиров" });
+    await expect(jump).toHaveAccessibleDescription("Архив радиоэфиров");
+    await jump.scrollIntoViewIfNeeded();
+    expect((await jump.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    if (mobile) await jump.tap();
+    else await jump.press("Enter");
+    await expect(page).toHaveURL(url + "#oleg-audio-title");
+    await expect(archive).toBeFocused();
+    await expect(archive).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press(nextLink);
+    await expect(page.locator(".founder-source__episode h4 a").first()).toBeFocused();
+    await page.goBack();
+    await expect(page).toHaveURL(url);
+    await expect(jump).toBeInViewport({ ratio: 1 });
+    await page.goForward();
+    await expect(archive).toBeInViewport({ ratio: 1 });
+    await page.reload();
+    await expect(archive).toBeInViewport({ ratio: 1 });
+    await page.close();
+  }
+});

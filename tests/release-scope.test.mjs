@@ -624,3 +624,20 @@ test("the home photo groups and journal reading links stay within their own brow
     assert.equal(classifyRelease([css(selector + " { color:red; }")]), "full", selector);
   }
 });
+
+test("only the portrait shortcut, archive focus and local spacing use the about story checks", () => {
+  const before = '<div class="founder-source__copy"><h2 id="founder-title">Олег</h2><p class="source-caption">Владелец</p>\n  <p>Рассказ</p></div>'
+    + '<h3 id="oleg-audio-title">Архив</h3><a href="https://soundcloud.com/example">Эфир</a>';
+  const after = before.replace('  <p>', '  <a class="founder-source__source-link" href="#oleg-audio-title" aria-describedby="oleg-audio-title">Послушать Олега</a>\n  <p>')
+    .replace('id="oleg-audio-title"', 'id="oleg-audio-title" tabindex="-1"');
+  const jump = { path: "about/index.html", before, after };
+  const css = { path: "assets/styles.css", before: "", after: ".founder-source__copy .founder-source__source-link { margin-bottom: 1rem; }" };
+  assert.deepEqual(selectReleaseChecks([jump, css]), { scope: "scoped", grep: "@about-story" });
+  for (const edited of [after.replace("#oleg-audio-title", "#other"), after.replace("Рассказ", "Иной текст"),
+    after.replace("example", "wrong"), after.replace("-1", "0"), after.replace("<a ", "<a onclick=\"run()\" ")]) {
+    assert.equal(classifyRelease([{ ...jump, after: edited }, css]), "full");
+  }
+  for (const selector of [".founder-source__source-link", ".founder-source__library + footer", ".founder-source__copy .source-caption, h2"]) {
+    assert.equal(classifyRelease([jump, { ...css, after: selector + " { color:red; }" }]), "full");
+  }
+});
